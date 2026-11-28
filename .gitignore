@@ -1,0 +1,18 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.xcscmblueprint
+*.xccheckout
+
+# Swift Package Manager
+.swiftpm/
+.build/
+
+# macOS / Windows
+.DS_Store
+Thumbs.db
+
+# Claude Code (lokalne ustawienia)
+.claude/settings.local.json

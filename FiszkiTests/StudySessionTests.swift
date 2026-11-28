@@ -1,0 +1,130 @@
+import XCTest
+import SwiftData
+@testable import Fiszki
+
+final class StudySessionTests: XCTestCase {
+    private var container: ModelContainer!
+    private var context: ModelContext!
+    private let cal = TestClock.calendar
+    private let now = TestClock.noon
+
+    override func setUpWithError() throws {
+        container = try ModelContainer(
+            for: Deck.self, Card.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        context = ModelContext(container)
+    }
+
+    override func tearDown() {
+        context = nil
+        container = nil
+    }
+
+    private func makeDeck(cards: Int, newPerDay: Int = 20) throws -> Deck {
+        let file = DeckFile(name: "Test", cards: (0..<cards).map { CardFile(front: "f\($0)", back: "b\($0)") })
+        try DeckImporter.importDecks([file], into: context, now: now.addingTimeInterval(-3_600))
+        let deck = try XCTUnwrap(try context.fetch(FetchDescriptor<Deck>()).first)
+        deck.newPerDay = newPerDay
+        return deck
+    }
+
+    private func session(_ deck: Deck, extra: Bool = false, at date: Date? = nil) -> StudySession {
+        StudySession(deck: deck, extra: extra, now: date ?? now, scheduler: Scheduler(calendar: cal), calendar: cal)
+    }
+
+    func testFinishingAllCardsCompletesStreak() throws {
+        let deck = try makeDeck(cards: 2)
+        let s = session(deck)
+        XCTAssertEqual(s.remaining, 2)
+        XCTAssertEqual(s.current?.front, "f0", "nowe fiszki w kolejności z pliku")
+
+        s.rate(.easy, now: now)
+        XCTAssertFalse(s.finished)
+        s.rate(.easy, now: now)
+
+        XCTAssertTrue(s.finished)
+        XCTAssertTrue(s.dayCompleted)
+        XCTAssertEqual(s.streakBefore, 0)
+        XCTAssertEqual(s.streakAfter, 1)
+        XCTAssertEqual(deck.currentStreak, 1)
+        XCTAssertEqual(deck.counts(now: now, calendar: cal).total, 0)
+    }
+
+    func testAgainBringsCardBackInSameSession() throws {
+        let deck = try makeDeck(cards: 1)
+        let s = session(deck)
+        let card = try XCTUnwrap(s.current)
+
+        s.rate(.again, now: now)
+        XCTAssertFalse(s.finished)
+        XCTAssertTrue(s.current === card, "fiszka „Znowu” wraca w tej samej sesji")
+
+        s.rate(.good, now: now.addingTimeInterval(60))
+        XCTAssertTrue(s.current === card)
+        s.rate(.good, now: now.addingTimeInterval(700))
+
+        XCTAssertTrue(s.finished)
+        XCTAssertEqual(s.reviewed, 3)
+        XCTAssertEqual(card.phase, .review)
+        XCTAssertEqual(deck.currentStreak, 1)
+    }
+
+    func testDailyNewLimit() throws {
+        let deck = try makeDeck(cards: 5, newPerDay: 2)
+        let s = session(deck)
+        XCTAssertEqual(s.remaining, 2)
+        s.rate(.easy, now: now)
+        s.rate(.easy, now: now)
+        XCTAssertTrue(s.finished)
+        XCTAssertEqual(deck.newRemainingToday(now: now, calendar: cal), 0)
+        XCTAssertTrue(s.dayCompleted, "limit nowych wyczerpany = dzień zaliczony")
+
+        // Następnego dnia znowu są nowe fiszki do nauki.
+        XCTAssertEqual(deck.newRemainingToday(now: TestClock.day(1), calendar: cal), 2)
+    }
+
+    func testClosingEarlyDoesNotCompleteDay() throws {
+        let deck = try makeDeck(cards: 3)
+        let s = session(deck)
+        s.rate(.good, now: now)
+        XCTAssertFalse(s.finished)
+        XCTAssertEqual(deck.currentStreak, 0)
+    }
+
+    func testStreakAcrossDays() throws {
+        let deck = try makeDeck(cards: 1)
+        let day0 = session(deck)
+        day0.rate(.easy, now: now) // powtórka za 4 dni
+        XCTAssertEqual(deck.currentStreak, 1)
+
+        // Dzień 1: nic nie zalega — ćwiczenie dodatkowe zalicza dzień.
+        let day1Time = TestClock.day(1)
+        XCTAssertFalse(deck.hasWorkToday(now: day1Time, calendar: cal))
+        let day1 = session(deck, extra: true, at: day1Time)
+        XCTAssertEqual(day1.remaining, 1)
+        day1.rate(.good, now: day1Time)
+        XCTAssertTrue(day1.finished)
+        XCTAssertEqual(deck.currentStreak, 2)
+        XCTAssertEqual(day1.streakAfter, 2)
+    }
+
+    func testImportMergesIntoExistingDeck() throws {
+        let deck = try makeDeck(cards: 2)
+        let file = DeckFile(name: "test", cards: [CardFile(front: "f0", back: "b0"), CardFile(front: "nowa", back: "fiszka")])
+        let summary = try DeckImporter.importDecks([file], into: context, now: now)
+        XCTAssertEqual(summary.decksCreated, 0)
+        XCTAssertEqual(summary.decksUpdated, 1)
+        XCTAssertEqual(summary.cardsAdded, 1)
+        XCTAssertEqual(summary.cardsSkipped, 1)
+        XCTAssertEqual(deck.cards.count, 3)
+    }
+
+    func testExportRoundTrip() throws {
+        let deck = try makeDeck(cards: 3)
+        let exported = DeckImporter.export(deck)
+        XCTAssertEqual(exported.cards.map(\.front), ["f0", "f1", "f2"])
+        let data = try DeckFileCodec.encode([exported])
+        XCTAssertEqual(try DeckFileCodec.decode(data).first?.cards.count, 3)
+    }
+}

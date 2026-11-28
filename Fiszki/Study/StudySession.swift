@@ -1,0 +1,112 @@
+import Foundation
+import Observation
+
+/// Jedna sesja nauki w grupie: kolejka fiszek, odkrywanie, oceny, streak.
+@Observable
+final class StudySession {
+    let deck: Deck
+    let isExtra: Bool
+
+    private(set) var current: Card?
+    var showAnswer = false
+    private(set) var reviewed = 0
+    private(set) var ratingCounts: [Rating: Int] = [:]
+    private(set) var finished = false
+    private(set) var streakBefore: Int
+    private(set) var streakAfter: Int
+    /// Czy po tej sesji dzień jest zaliczony do streaku.
+    private(set) var dayCompleted = false
+
+    private var queue: [Card] = []
+    private var learning: [Card] = []
+    private let scheduler: Scheduler
+    private let calendar: Calendar
+
+    init(deck: Deck, extra: Bool = false, now: Date = .now, scheduler: Scheduler = Scheduler(), calendar: Calendar = .current) {
+        self.deck = deck
+        self.isExtra = extra
+        self.scheduler = scheduler
+        self.calendar = calendar
+        let streak = deck.displayedStreak(now: now, calendar: calendar)
+        self.streakBefore = streak
+        self.streakAfter = streak
+
+        if extra {
+            // Ćwiczenie dodatkowe: fiszki z najbliższym terminem, potem nowe.
+            let upcoming = deck.cards.filter { $0.phase != .new }.sorted { $0.due < $1.due }
+            queue = Array((upcoming + deck.newCardsSorted).prefix(StudyDefaults.extraSessionSize))
+        } else {
+            let ahead = now.addingTimeInterval(StudyDefaults.learnAhead)
+            let due = deck.dueCards(now: now)
+            let newOnes = Array(deck.newCardsSorted.prefix(deck.newRemainingToday(now: now, calendar: calendar)))
+            queue = due + newOnes
+            learning = deck.cards.filter {
+                ($0.phase == .learning || $0.phase == .relearning) && $0.due > now && $0.due <= ahead
+            }
+        }
+        advance(now: now)
+    }
+
+    /// Ile fiszek zostało (łącznie z bieżącą).
+    var remaining: Int {
+        queue.count + learning.count + (current == nil ? 0 : 1)
+    }
+
+    var progress: Double {
+        let total = reviewed + remaining
+        return total == 0 ? 1 : Double(reviewed) / Double(total)
+    }
+
+    func intervalLabels(now: Date = .now) -> [Rating: String] {
+        guard let current else { return [:] }
+        return scheduler.intervalLabels(current.srs, now: now)
+    }
+
+    func reveal() {
+        guard current != nil else { return }
+        showAnswer = true
+    }
+
+    func rate(_ rating: Rating, now: Date = .now) {
+        guard let card = current else { return }
+        let wasNew = card.phase == .new
+        card.srs = scheduler.schedule(card.srs, rating: rating, now: now)
+        card.lastReviewed = now
+        if wasNew { deck.registerNewCardStudied(now: now, calendar: calendar) }
+
+        reviewed += 1
+        ratingCounts[rating, default: 0] += 1
+
+        let inLearning = card.phase == .learning || card.phase == .relearning
+        if inLearning && card.due <= now.addingTimeInterval(StudyDefaults.learnAhead) {
+            learning.append(card)
+        }
+        current = nil
+        showAnswer = false
+        advance(now: now)
+    }
+
+    private func advance(now: Date) {
+        learning.sort { $0.due < $1.due }
+        if let first = learning.first, first.due <= now {
+            current = learning.removeFirst()
+        } else if !queue.isEmpty {
+            current = queue.removeFirst()
+        } else if !learning.isEmpty {
+            current = learning.removeFirst()
+        } else {
+            current = nil
+            finish(now: now)
+        }
+    }
+
+    private func finish(now: Date) {
+        guard !finished else { return }
+        finished = true
+        if reviewed > 0 {
+            deck.completeDayIfFinished(now: now, calendar: calendar)
+        }
+        streakAfter = deck.displayedStreak(now: now, calendar: calendar)
+        dayCompleted = deck.isStreakDoneToday(now: now, calendar: calendar)
+    }
+}

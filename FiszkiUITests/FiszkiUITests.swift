@@ -122,6 +122,8 @@ final class FiszkiUITests: XCTestCase {
 
         // Podsumowanie
         XCTAssertTrue(headline.label.contains("Streak rośnie"), headline.label)
+        let studiedText = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Przerobiono 12 fiszek (")).firstMatch
+        XCTAssertTrue(studiedText.exists, "Podsumowanie liczy różne fiszki, nie odpowiedzi")
         sleep(2)
         XCTAssertEqual(element(app, "summaryStreak").label, "1")
         snap("06-podsumowanie")

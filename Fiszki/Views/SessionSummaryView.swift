@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SessionSummaryView: View {
     let reviewed: Int
+    let cardsStudied: Int
     let ratingCounts: [Rating: Int]
     let streakBefore: Int
     let streakAfter: Int
@@ -13,8 +14,9 @@ struct SessionSummaryView: View {
     @State private var bounce = 0
     @State private var glow = false
 
-    init(reviewed: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void) {
+    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void) {
         self.reviewed = reviewed
+        self.cardsStudied = cardsStudied
         self.ratingCounts = ratingCounts
         self.streakBefore = streakBefore
         self.streakAfter = streakAfter
@@ -109,7 +111,11 @@ struct SessionSummaryView: View {
 
     private var subheadline: String {
         if reviewed == 0 { return "Wróć później, gdy fiszki będą do powtórki." }
-        let base = "Przerobiono \(PL.cards(reviewed))."
+        var base = "Przerobiono \(PL.cards(cardsStudied))"
+        if reviewed > cardsStudied {
+            base += " (\(reviewed) " + PL.plural(reviewed, one: "odpowiedź", few: "odpowiedzi", many: "odpowiedzi") + ")"
+        }
+        base += "."
         if dayCompleted {
             return base + " Wróć jutro, żeby nie przerwać serii."
         }

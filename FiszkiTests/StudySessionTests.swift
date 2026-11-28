@@ -66,6 +66,7 @@ final class StudySessionTests: XCTestCase {
 
         XCTAssertTrue(s.finished)
         XCTAssertEqual(s.reviewed, 3)
+        XCTAssertEqual(s.cardsStudied, 1, "Ta sama fiszka liczy się raz")
         XCTAssertEqual(card.phase, .review)
         XCTAssertEqual(deck.currentStreak, 1)
     }

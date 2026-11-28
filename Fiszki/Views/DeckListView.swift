@@ -167,7 +167,7 @@ private struct TodayHeader: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                StatTile(title: "Do zrobienia dziś", value: "\(dueTotal)", icon: "rectangle.stack.fill", tint: Theme.accent)
+                StatTile(title: "Fiszki na dziś", value: "\(dueTotal)", icon: "rectangle.stack.fill", tint: Theme.accent)
                 StatTile(title: "Najdłuższy streak", value: PL.days(bestActive), icon: "flame.fill", tint: .orange)
                 StatTile(title: "Zaliczone dziś", value: "\(doneToday)/\(decks.count)", icon: "checkmark.seal.fill", tint: .green)
             }
@@ -204,11 +204,14 @@ struct DeckTile: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(deck.name)
                     .font(.title3.weight(.bold))
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .multilineTextAlignment(.leading)
                 Text(subtitle(counts))
                     .font(.subheadline.weight(.medium))
                     .opacity(0.85)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
             Spacer(minLength: 8)
             StreakBadge(count: streak, active: done)

@@ -19,6 +19,7 @@ struct StudyView: View {
             if session.finished {
                 SessionSummaryView(
                     reviewed: session.reviewed,
+                    cardsStudied: session.cardsStudied,
                     ratingCounts: session.ratingCounts,
                     streakBefore: session.streakBefore,
                     streakAfter: session.streakAfter,

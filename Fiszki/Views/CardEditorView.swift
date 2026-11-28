@@ -114,9 +114,7 @@ struct CardEditorView: View {
 
     private func nextReviewText(_ card: Card) -> String {
         if card.phase == .new { return "po pierwszej nauce" }
-        let now = Date()
-        if card.due <= now { return "teraz" }
-        return "za " + IntervalFormatter.short(seconds: card.due.timeIntervalSince(now))
+        return IntervalFormatter.until(card.due)
     }
 
     private func saveNew() {

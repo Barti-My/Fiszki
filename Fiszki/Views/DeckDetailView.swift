@@ -262,8 +262,7 @@ private struct CardRow: View {
 
     private var dueText: String {
         if card.phase == .new { return "nowa" }
-        if card.due <= now { return "teraz" }
-        return "za " + IntervalFormatter.short(seconds: card.due.timeIntervalSince(now))
+        return IntervalFormatter.until(card.due, now: now)
     }
 
     private var tint: Color {

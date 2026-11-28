@@ -36,6 +36,21 @@ enum IntervalFormatter {
         return "\(oneDecimal(d / 365)) r."
     }
 
+    /// Kiedy wypada termin: „teraz", „za 25 min", „jutro", „za 4 d".
+    static func until(_ date: Date, now: Date = .now, calendar: Calendar = .current) -> String {
+        if date <= now { return "teraz" }
+        let days = calendar.dateComponents(
+            [.day],
+            from: calendar.startOfDay(for: now),
+            to: calendar.startOfDay(for: date)
+        ).day ?? 0
+        switch days {
+        case ...0: return "za " + short(seconds: date.timeIntervalSince(now))
+        case 1: return "jutro"
+        default: return "za " + short(days: Double(days))
+        }
+    }
+
     private static func oneDecimal(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...1)))
     }

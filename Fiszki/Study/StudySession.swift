@@ -9,7 +9,11 @@ final class StudySession {
 
     private(set) var current: Card?
     var showAnswer = false
+    /// Liczba odpowiedzi (fiszka „Znowu” liczy się kilka razy).
     private(set) var reviewed = 0
+    /// Liczba różnych fiszek przerobionych w sesji.
+    private(set) var cardsStudied = 0
+    private var seenCards = Set<ObjectIdentifier>()
     private(set) var ratingCounts: [Rating: Int] = [:]
     private(set) var finished = false
     private(set) var streakBefore: Int
@@ -76,6 +80,9 @@ final class StudySession {
 
         reviewed += 1
         ratingCounts[rating, default: 0] += 1
+        if seenCards.insert(ObjectIdentifier(card)).inserted {
+            cardsStudied = seenCards.count
+        }
 
         let inLearning = card.phase == .learning || card.phase == .relearning
         if inLearning && card.due <= now.addingTimeInterval(StudyDefaults.learnAhead) {

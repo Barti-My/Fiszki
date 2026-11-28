@@ -7,6 +7,16 @@ Nowoczesna aplikacja do nauki fiszek na iOS — w stylu Anki, ale z ładniejszym
 - **Import z pliku JSON** oraz ręczne dodawanie i edycja grup i fiszek w aplikacji. Eksport grupy do JSON.
 - SwiftUI + SwiftData, iOS 17+, bez zewnętrznych zależności. Tryb ciemny i jasny.
 
+<p>
+  <img src="docs/screenshots/lista.png" width="180" alt="Lista grup">
+  <img src="docs/screenshots/grupa.png" width="180" alt="Szczegóły grupy">
+  <img src="docs/screenshots/nauka.png" width="180" alt="Nauka z ocenami">
+  <img src="docs/screenshots/streak.png" width="180" alt="Podsumowanie ze streakiem">
+  <img src="docs/screenshots/ciemny.png" width="180" alt="Tryb ciemny">
+</p>
+
+*Zrzuty z automatycznych testów UI w CI.*
+
 ## Uruchomienie (Mac)
 
 1. `git clone https://github.com/Barti-My/Fiszki.git`
@@ -75,4 +85,9 @@ Fiszki/
 FiszkiTests/    testy jednostkowe (XCTest)
 ```
 
-CI (GitHub Actions, macOS) buduje aplikację i uruchamia testy przy każdym pushu.
+## Testy
+
+- `FiszkiTests` — testy jednostkowe: algorytm powtórek, streak, format JSON, sesja nauki, import.
+- `FiszkiUITests` — testy UI przechodzące przez aplikację jak użytkownik: pełna sesja ze streakiem, „Znowu” wracające w sesji, ćwiczenie dodatkowe, przerwana sesja, tworzenie grupy i fiszek, usuwanie, tryb ciemny.
+
+CI (GitHub Actions, macOS) buduje aplikację i uruchamia wszystkie testy przy każdym pushu. Zrzuty ekranu z testów UI są do pobrania jako artefakt `test-screenshots` w danym uruchomieniu.

@@ -48,9 +48,11 @@ struct SessionSummaryView: View {
                     .font(.system(size: 72, weight: .heavy, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: Double(shownStreak)))
+                    .accessibilityIdentifier("summaryStreak")
                 Text(headline)
                     .font(.title3.weight(.bold))
                     .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("summaryHeadline")
                 Text(subheadline)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -82,6 +84,7 @@ struct SessionSummaryView: View {
                 Text("Gotowe")
             }
             .buttonStyle(PrimaryButtonStyle(colorIndex: colorIndex))
+            .accessibilityIdentifier("doneButton")
         }
         .padding(24)
         .sensoryFeedback(.success, trigger: bounce)

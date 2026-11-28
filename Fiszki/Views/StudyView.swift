@@ -57,6 +57,7 @@ struct StudyView: View {
                 removal: .move(edge: .leading).combined(with: .opacity)
             ))
             .onTapGesture { reveal() }
+            .accessibilityIdentifier("flashcard")
 
             Spacer(minLength: 0)
 
@@ -78,6 +79,7 @@ struct StudyView: View {
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel("Zakończ")
+                .accessibilityIdentifier("closeStudyButton")
 
                 Spacer()
 
@@ -99,6 +101,7 @@ struct StudyView: View {
                     .frame(minWidth: 40, minHeight: 40)
                     .background(.ultraThinMaterial, in: Capsule())
                     .accessibilityLabel("Pozostało: \(session.remaining)")
+                    .accessibilityIdentifier("remainingCounter")
             }
 
             GeometryReader { proxy in
@@ -132,6 +135,7 @@ struct StudyView: View {
                 Label("Pokaż odpowiedź", systemImage: "eye.fill")
             }
             .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+            .accessibilityIdentifier("revealButton")
             .transition(.opacity)
         }
     }
@@ -285,5 +289,6 @@ private struct RatingButton: View {
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("\(rating.title), następnie za \(interval)")
+        .accessibilityIdentifier("rate-\(rating.key)")
     }
 }

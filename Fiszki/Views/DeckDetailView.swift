@@ -41,6 +41,7 @@ struct DeckDetailView: View {
                             CardRow(card: card, now: timeline.date)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("cardRow")
                     }
                     .onDelete(perform: deleteCards)
                 } header: {
@@ -61,6 +62,7 @@ struct DeckDetailView: View {
                     Image(systemName: "plus")
                 }
                 .accessibilityLabel("Dodaj fiszkę")
+                .accessibilityIdentifier("addCardButton")
                 menu
             }
         }
@@ -100,6 +102,7 @@ struct DeckDetailView: View {
                     .multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     StreakBadge(count: streak, active: doneToday)
+                        .accessibilityIdentifier("streakBadge")
                     Text("Rekord: \(PL.days(deck.bestStreak))")
                         .font(.subheadline.weight(.semibold))
                         .opacity(0.85)
@@ -143,6 +146,7 @@ struct DeckDetailView: View {
                 Label("Dodaj pierwsze fiszki", systemImage: "plus")
             }
             .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+            .accessibilityIdentifier("addFirstCardButton")
         } else if counts.total > 0 {
             Button {
                 studyMode = .normal
@@ -150,16 +154,19 @@ struct DeckDetailView: View {
                 Label("Ucz się · \(counts.total)", systemImage: "play.fill")
             }
             .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+            .accessibilityIdentifier("studyButton")
         } else {
             VStack(spacing: 8) {
                 Text("Na dziś wszystko zrobione 🎉")
                     .font(.headline)
+                    .accessibilityIdentifier("allDoneText")
                 Button {
                     studyMode = .extra
                 } label: {
                     Label("Ćwicz dodatkowo", systemImage: "dumbbell.fill")
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("extraStudyButton")
             }
         }
     }

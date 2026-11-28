@@ -41,11 +41,23 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: pl.bartimy.FiszkiTests
+  FiszkiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [FiszkiUITests]
+    dependencies:
+      - target: Fiszki
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: pl.bartimy.FiszkiUITests
+        TEST_TARGET_NAME: Fiszki
 schemes:
   Fiszki:
     build:
       targets:
         Fiszki: all
         FiszkiTests: [test]
+        FiszkiUITests: [test]
     test:
-      targets: [FiszkiTests]
+      targets: [FiszkiTests, FiszkiUITests]

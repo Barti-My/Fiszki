@@ -9,7 +9,7 @@ on:
 jobs:
   build-and-test:
     runs-on: macos-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -28,14 +28,34 @@ jobs:
           echo "Simulator: $UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
-      - name: Build and test
+      - name: Build and test (unit + UI)
         run: |
           set -o pipefail
           xcodebuild test \
             -project Fiszki.xcodeproj \
             -scheme Fiszki \
             -destination "id=${{ steps.sim.outputs.udid }}" \
+            -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee xcodebuild.log \
-            | grep -E "Test Case .*(passed|failed)|Executed [0-9]+ test|error:|warning: .*\.swift|\*\* (BUILD|TEST)" || true
+            | grep -E "Test Case .*(passed|failed)|Executed [0-9]+ test|error: |\.swift:[0-9]+: error|warning: .*\.swift|\*\* (BUILD|TEST)" || true
           grep -q "\*\* TEST SUCCEEDED \*\*" xcodebuild.log
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p screenshots
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path screenshots || true
+          fi
+          ls -la screenshots | head -50
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-screenshots
+          path: |
+            screenshots
+            xcodebuild.log
+          if-no-files-found: warn

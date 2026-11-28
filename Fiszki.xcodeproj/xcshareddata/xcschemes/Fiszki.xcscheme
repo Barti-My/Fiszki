@@ -39,6 +39,17 @@
                ReferencedContainer = "container:Fiszki.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "F1A5C0DE0000000000000012"
+               BuildableName = "FiszkiUITests.xctest"
+               BlueprintName = "FiszkiUITests"
+               ReferencedContainer = "container:Fiszki.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

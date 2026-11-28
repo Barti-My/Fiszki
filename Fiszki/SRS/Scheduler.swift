@@ -9,6 +9,16 @@ enum Rating: Int, CaseIterable, Identifiable, Hashable {
 
     var id: Int { rawValue }
 
+    /// Stały klucz (np. do identyfikatorów dostępności).
+    var key: String {
+        switch self {
+        case .again: return "again"
+        case .hard: return "hard"
+        case .good: return "good"
+        case .easy: return "easy"
+        }
+    }
+
     var title: String {
         switch self {
         case .again: return "Znowu"

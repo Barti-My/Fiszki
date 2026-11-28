@@ -79,6 +79,7 @@ struct DeckListView: View {
                                 DeckTile(deck: deck, now: now)
                             }
                             .buttonStyle(PressableStyle())
+                            .accessibilityIdentifier("deck-\(deck.name)")
                             .contextMenu {
                                 Button(role: .destructive) {
                                     deckToDelete = deck
@@ -115,6 +116,7 @@ struct DeckListView: View {
                 .background(.ultraThinMaterial, in: Circle())
         }
         .accessibilityLabel("Dodaj")
+        .accessibilityIdentifier("addMenu")
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -285,13 +287,16 @@ private struct EmptyDecksView: View {
                     Label("Nowa grupa", systemImage: "plus")
                 }
                 .buttonStyle(PrimaryButtonStyle(colorIndex: 0))
+                .accessibilityIdentifier("createDeckButton")
                 Button(action: onImport) {
                     Label("Importuj z pliku JSON", systemImage: "square.and.arrow.down")
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("importButton")
                 Button("Dodaj przykładową grupę", action: onSample)
                     .font(.subheadline.weight(.semibold))
                     .padding(.top, 4)
+                    .accessibilityIdentifier("sampleDeckButton")
             }
         }
         .padding(24)

@@ -36,6 +36,7 @@ struct CardEditorView: View {
                         .font(.title3.weight(.semibold))
                         .lineLimit(1...6)
                         .focused($focus, equals: .front)
+                        .accessibilityIdentifier("cardFrontField")
                         .submitLabel(.next)
                 }
                 Section("Tył — odpowiedź") {
@@ -43,6 +44,7 @@ struct CardEditorView: View {
                         .font(.title3)
                         .lineLimit(1...6)
                         .focused($focus, equals: .back)
+                        .accessibilityIdentifier("cardBackField")
                 }
 
                 if card == nil {
@@ -56,6 +58,7 @@ struct CardEditorView: View {
                             Label("Zapisz i dodaj kolejną", systemImage: "plus.circle.fill")
                         }
                         .disabled(!isValid)
+                        .accessibilityIdentifier("saveAndNextButton")
                     } footer: {
                         if addedCount > 0 {
                             Text("Dodano: \(PL.cards(addedCount))")
@@ -83,6 +86,7 @@ struct CardEditorView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(card == nil && addedCount > 0 ? "Gotowe" : "Anuluj") { dismiss() }
+                        .accessibilityIdentifier("cancelCardButton")
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Zapisz") {
@@ -91,6 +95,7 @@ struct CardEditorView: View {
                     }
                     .fontWeight(.bold)
                     .disabled(!isValid)
+                    .accessibilityIdentifier("saveCardButton")
                 }
             }
             .confirmationDialog("Zresetować postęp?", isPresented: $confirmReset, titleVisibility: .visible) {

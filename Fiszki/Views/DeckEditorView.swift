@@ -36,6 +36,7 @@ struct DeckEditorView: View {
                 Section("Nazwa") {
                     TextField("np. Angielski B2", text: $name)
                         .font(.headline)
+                        .accessibilityIdentifier("deckNameField")
                 }
 
                 Section("Ikona") {
@@ -103,6 +104,7 @@ struct DeckEditorView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Zapisz", action: save)
                         .fontWeight(.bold)
+                        .accessibilityIdentifier("saveDeckButton")
                         .disabled(trimmedName.isEmpty)
                 }
             }

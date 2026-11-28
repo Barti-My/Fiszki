@@ -4,16 +4,18 @@ import SwiftUI
 struct StreakBadge: View {
     let count: Int
     let active: Bool
+    /// Na karteczce tekst jest atramentem, nie kolorem interfejsu.
+    var onNote = false
 
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "flame.fill")
                 .font(.footnote)
-                .foregroundStyle(active ? Theme.flame : Theme.textMuted)
+                .foregroundStyle(active ? Theme.flame : (onNote ? Theme.noteInkMuted : Theme.textMuted))
             Text("\(count)")
                 .font(.subheadline.weight(.medium))
                 .monospacedDigit()
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(onNote ? Theme.noteInk : Theme.textPrimary)
                 .contentTransition(.numericText(value: Double(count)))
         }
         .accessibilityElement(children: .ignore)
@@ -62,67 +64,30 @@ struct StatStrip: View {
     }
 }
 
-/// Zakładka przekładki w kolorze grupy, wystająca nad górną krawędź karty.
-struct DeckTab: View {
+/// Karteczka samoprzylepna w kolorze grupy: pasek kleju u góry,
+/// dół lekko odstaje od tła, więc cień jest mocniejszy niż przy krawędzi z klejem.
+struct StickyNote: View {
     let colorIndex: Int
-
-    var body: some View {
-        UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3, style: .continuous)
-            .fill(Theme.deckColor(colorIndex))
-            .frame(width: 32, height: 6)
-            .accessibilityHidden(true)
-    }
-}
-
-/// Emoji grupy na spokojnym, podniesionym kwadracie.
-struct DeckMark: View {
-    let emoji: String
-    var size: CGFloat = 44
-
-    var body: some View {
-        Text(emoji)
-            .font(.system(size: size * 0.55))
-            .frame(width: size, height: size)
-            .background(Theme.raised, in: RoundedRectangle(cornerRadius: size >= 48 ? 12 : 10, style: .continuous))
-            .accessibilityHidden(true)
-    }
-}
-
-/// Papierowa fiszka: kremowy karton, czerwona linia nagłówka i niebieskie linie.
-struct PaperCard: View {
-    var cornerRadius: CGFloat = Theme.panelRadius
-    var headerHeight: CGFloat = 56
-    var lineSpacing: CGFloat = 32
+    var glueHeight: CGFloat = 24
 
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         shape
-            .fill(Theme.paper)
-            .overlay {
-                Canvas { context, size in
-                    var rule = Path()
-                    rule.move(to: CGPoint(x: 0, y: headerHeight))
-                    rule.addLine(to: CGPoint(x: size.width, y: headerHeight))
-                    context.stroke(rule, with: .color(Theme.paperRule), lineWidth: 1)
-
-                    var lines = Path()
-                    var y = headerHeight + lineSpacing
-                    while y < size.height - lineSpacing / 2 {
-                        lines.move(to: CGPoint(x: 0, y: y))
-                        lines.addLine(to: CGPoint(x: size.width, y: y))
-                        y += lineSpacing
-                    }
-                    context.stroke(lines, with: .color(Theme.paperLine), lineWidth: 0.75)
-                }
-                .clipShape(shape)
+            .fill(Theme.deckColor(colorIndex))
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Color.black.opacity(0.045))
+                    .frame(height: glueHeight)
             }
-            .overlay {
-                shape.strokeBorder(Color.primary.opacity(scheme == .dark ? 0.08 : 0.06))
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.clear, .black.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 48)
             }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.05), radius: 1, y: 1)
-            .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 24, y: 12)
+            .clipShape(shape)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 1, y: 1)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.12), radius: 10, y: 6)
     }
 }
 
@@ -134,14 +99,6 @@ extension View {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .strokeBorder(Theme.hairline)
             }
-    }
-
-    /// Zakładka grupy nad lewym górnym rogiem karty.
-    func deckTab(_ colorIndex: Int, inset: CGFloat = 16) -> some View {
-        overlay(alignment: .topLeading) {
-            DeckTab(colorIndex: colorIndex)
-                .offset(x: inset, y: -6)
-        }
     }
 }
 

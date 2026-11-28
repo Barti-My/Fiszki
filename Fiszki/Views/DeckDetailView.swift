@@ -25,12 +25,26 @@ struct DeckDetailView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 30)) { timeline in
             List {
+                // Każdy element nagłówka w osobnym wierszu: przełączniki i przycisk nauki
+                // w jednym wierszu listy zabierały sobie dotknięcia.
                 Section {
-                    header(now: timeline.date)
+                    let now = timeline.date
+                    let counts = deck.counts(now: now)
+                    deckNote(now: now, counts: counts)
+                        .headerRow(top: 12, bottom: 12)
+                    StatStrip(items: [
+                        .init(title: "Nowe", value: "\(counts.new)"),
+                        .init(title: "W nauce", value: "\(counts.learning)"),
+                        .init(title: "Powtórki", value: "\(counts.review)"),
+                    ])
+                    .headerRow()
+                    if !deck.cards.isEmpty {
+                        directionPicker
+                            .headerRow()
+                    }
+                    studyButton(counts: counts)
+                        .headerRow(bottom: 8)
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
 
                 Section {
                     if filteredCards.isEmpty {
@@ -102,54 +116,37 @@ struct DeckDetailView: View {
 
     // MARK: - Nagłówek
 
-    @ViewBuilder
-    private func header(now: Date) -> some View {
-        let counts = deck.counts(now: now)
+    /// Karteczka grupy: emoji, nazwa, streak i podpowiedź, co zrobić dziś.
+    private func deckNote(now: Date, counts: DeckCounts) -> some View {
         let streak = deck.displayedStreak(now: now)
         let doneToday = deck.isStreakDoneToday(now: now)
 
-        VStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 12) {
-                    DeckMark(emoji: deck.emoji, size: 48)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(deck.name)
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                            .lineLimit(3)
-                        HStack(spacing: 12) {
-                            StreakBadge(count: streak, active: doneToday)
-                                .accessibilityIdentifier("streakBadge")
-                            Text("Rekord: \(PL.days(deck.bestStreak))")
-                                .font(.subheadline)
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                    }
-                    Spacer(minLength: 0)
-                }
-                Text(doneToday ? "Dzisiejszy dzień zaliczony" : streakHint(counts: counts, streak: streak))
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textSecondary)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center) {
+                Text(deck.emoji)
+                    .font(.title)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                StreakBadge(count: streak, active: doneToday, onNote: true)
+                    .accessibilityIdentifier("streakBadge")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
-            .cardSurface(radius: Theme.panelRadius)
-            .deckTab(deck.colorIndex, inset: 20)
-
-            StatStrip(items: [
-                .init(title: "Nowe", value: "\(counts.new)"),
-                .init(title: "W nauce", value: "\(counts.learning)"),
-                .init(title: "Powtórki", value: "\(counts.review)"),
-            ])
-
-            if !deck.cards.isEmpty {
-                directionPicker
+            VStack(alignment: .leading, spacing: 4) {
+                Text(deck.name)
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(Theme.noteInk)
+                    .lineLimit(3)
+                Text("Rekord: \(PL.days(deck.bestStreak))")
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.noteInkSecondary)
             }
-
-            studyButton(counts: counts)
+            Text(doneToday ? "Dzisiejszy dzień zaliczony" : streakHint(counts: counts, streak: streak))
+                .font(.footnote)
+                .foregroundStyle(Theme.noteInkSecondary)
         }
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .background(StickyNote(colorIndex: deck.colorIndex, glueHeight: 32))
+        .rotationEffect(.degrees(-0.6))
     }
 
     private var directionBinding: Binding<StudyDirection> {
@@ -378,6 +375,15 @@ struct DeckDetailView: View {
     }
 }
 
+private extension View {
+    /// Wiersz nagłówka grupy: bez tła i linii, z odstępem od sąsiednich wierszy.
+    func headerRow(top: CGFloat = 8, bottom: CGFloat = 8) -> some View {
+        listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0))
+            .listRowSeparator(.hidden)
+    }
+}
+
 private struct CardRow: View {
     let card: Card
     let now: Date
@@ -400,7 +406,7 @@ private struct CardRow: View {
                     .fill(tint)
                     .frame(width: 6, height: 6)
                 Text(dueText)
-                    .font(.footnote.monospaced())
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(Theme.textSecondary)
             }
         }

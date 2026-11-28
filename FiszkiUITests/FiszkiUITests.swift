@@ -259,12 +259,19 @@ final class FiszkiUITests: XCTestCase {
         snap("14-edycja-fiszki")
         tap(app, "cancelCardButton")
 
-        // Usuwanie przesunięciem
+        // Usuwanie przesunięciem. Pływające pole wyszukiwania przykrywa dół ekranu,
+        // więc najpierw zamykamy arkusz i przewijamy listę, żeby wiersz był nad polem.
+        XCTAssertTrue(element(app, "cancelCardButton").waitForNonExistence(timeout: 5), "Arkusz edycji zamknięty")
+        app.collectionViews.firstMatch.swipeUp()
         let firstRow = rows.element(boundBy: 0)
         XCTAssertTrue(firstRow.waitForExistence(timeout: 5))
         firstRow.swipeLeft()
-        let delete = app.buttons["Usuń"].exists ? app.buttons["Usuń"] : app.buttons["Delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        // Przycisk pojawia się dopiero po animacji, więc czekamy na dowolną z nazw.
+        let names = ["Usuń", "Delete"]
+        let delete = app.buttons
+            .matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names))
+            .firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "Przycisk usuwania po przesunięciu")
         delete.tap()
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
         wait(for: [expectation], timeout: 5)

@@ -24,6 +24,7 @@ struct StudyView: View {
                     streakBefore: session.streakBefore,
                     streakAfter: session.streakAfter,
                     dayCompleted: session.dayCompleted,
+                    colorIndex: deck.colorIndex,
                     onDone: close
                 )
                 .transition(.opacity.combined(with: .offset(y: 8)))
@@ -58,6 +59,7 @@ struct StudyView: View {
             ))
             .onTapGesture { reveal() }
             .accessibilityIdentifier("flashcard")
+            .rotationEffect(.degrees(-1))
 
             Spacer(minLength: 0)
 
@@ -98,7 +100,7 @@ struct StudyView: View {
                 Spacer()
 
                 Text("\(session.remaining)")
-                    .font(.subheadline.weight(.medium).monospaced())
+                    .font(.subheadline.weight(.medium).monospacedDigit())
                     .foregroundStyle(Theme.textSecondary)
                     .contentTransition(.numericText(value: Double(session.remaining)))
                     .frame(minWidth: 40, minHeight: 40)
@@ -206,7 +208,7 @@ struct FlipCard: View {
     }
 }
 
-/// Jedna strona papierowej fiszki: etykieta nad czerwoną linią, słowo pośrodku.
+/// Jedna strona fiszki: kwadratowa karteczka w kolorze grupy, etykieta na pasku kleju, słowo pośrodku.
 private struct CardFace: View {
     let label: String
     let text: String
@@ -214,52 +216,48 @@ private struct CardFace: View {
     let colorIndex: Int
     let hint: String?
 
-    /// Wysokość pola nad czerwoną linią — taka sama w `PaperCard`.
-    private let headerHeight: CGFloat = 56
-
     var body: some View {
         VStack(spacing: 0) {
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(Theme.textMuted)
-                .frame(maxWidth: .infinity, minHeight: headerHeight, alignment: .leading)
+                .foregroundStyle(Theme.noteInkMuted)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 12)
 
             VStack(spacing: 12) {
                 if let secondary {
                     Text(secondary)
                         .font(.system(.title3, design: .serif))
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(Theme.noteInkSecondary)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
                 }
                 Text(text)
                     .font(.system(size: 40, weight: .regular, design: .serif))
-                    .foregroundStyle(Theme.textPrimary)
+                    .foregroundStyle(Theme.noteInk)
                     .multilineTextAlignment(.center)
                     .minimumScaleFactor(0.35)
             }
 
-            Spacer(minLength: 16)
+            Spacer(minLength: 12)
 
             Group {
                 if let hint {
                     Label(hint, systemImage: "hand.tap")
                         .font(.footnote)
-                        .foregroundStyle(Theme.textMuted)
+                        .foregroundStyle(Theme.noteInkMuted)
                 } else {
                     Color.clear
                 }
             }
             .frame(height: 24)
-            .padding(.bottom, 20)
         }
         .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 320, maxHeight: 460)
-        .background(PaperCard(headerHeight: headerHeight))
-        .deckTab(colorIndex, inset: 24)
+        .padding(.bottom, 20)
+        .frame(maxWidth: 420)
+        .aspectRatio(1, contentMode: .fit)
+        .background(StickyNote(colorIndex: colorIndex, glueHeight: 40))
     }
 }
 
@@ -270,11 +268,13 @@ private struct RatingButton: View {
     let interval: String
     let action: () -> Void
 
+    @Environment(.colorScheme) private var scheme
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Text(interval)
-                    .font(.footnote.monospaced())
+                    .font(.footnote.monospacedDigit())
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -285,16 +285,13 @@ private struct RatingButton: View {
                     .minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .cardSurface(radius: Theme.controlRadius)
-            .overlay(alignment: .bottom) {
-                Capsule()
-                    .fill(rating.color)
-                    .frame(width: 24, height: 3)
-                    .padding(.bottom, 8)
-            }
+            .background(
+                rating.color.opacity(scheme == .dark ? 0.22 : 0.16),
+                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+            )
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel("\(rating.title), następnie za \(interval)")
-        .accessibilityIdentifier("rate-\(rating.key)")
+        .accessibilityLabel("(rating.title), następnie za (interval)")
+        .accessibilityIdentifier("rate-(rating.key)")
     }
 }

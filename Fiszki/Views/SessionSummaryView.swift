@@ -7,18 +7,20 @@ struct SessionSummaryView: View {
     let streakBefore: Int
     let streakAfter: Int
     let dayCompleted: Bool
+    let colorIndex: Int
     let onDone: () -> Void
 
     @State private var shownStreak: Int
     @State private var streakTick = 0
 
-    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, onDone: @escaping () -> Void) {
+    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void) {
         self.reviewed = reviewed
         self.cardsStudied = cardsStudied
         self.ratingCounts = ratingCounts
         self.streakBefore = streakBefore
         self.streakAfter = streakAfter
         self.dayCompleted = dayCompleted
+        self.colorIndex = colorIndex
         self.onDone = onDone
         _shownStreak = State(initialValue: streakBefore)
     }
@@ -30,18 +32,28 @@ struct SessionSummaryView: View {
             Spacer()
 
             VStack(spacing: 16) {
-                HStack(alignment: .center, spacing: 12) {
+                // Streak zapisany na karteczce w kolorze grupy.
+                VStack(spacing: 0) {
                     Image(systemName: "flame.fill")
-                        .font(.system(size: 36))
-                        .foregroundStyle(dayCompleted ? Theme.flame : Theme.textMuted)
+                        .font(.title3)
+                        .foregroundStyle(dayCompleted ? Theme.flame : Theme.noteInkMuted)
+                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
                         .accessibilityHidden(true)
+                    Spacer(minLength: 0)
                     Text("\(shownStreak)")
                         .font(.system(size: 80, weight: .regular, design: .serif))
                         .monospacedDigit()
-                        .foregroundStyle(Theme.textPrimary)
+                        .foregroundStyle(Theme.noteInk)
                         .contentTransition(.numericText(value: Double(shownStreak)))
                         .accessibilityIdentifier("summaryStreak")
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+                .frame(width: 168, height: 168)
+                .background(StickyNote(colorIndex: colorIndex, glueHeight: 32))
+                .rotationEffect(.degrees(2))
+                .padding(.bottom, 8)
 
                 VStack(spacing: 8) {
                     Text(headline)

@@ -78,13 +78,18 @@ struct DeckEditorView: View {
                             Button {
                                 withAnimation(.app(0.15)) { colorIndex = index }
                             } label: {
-                                Circle()
+                                // Mała karteczka w danym kolorze, wybrana ma obwódkę.
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
                                     .fill(Theme.deckColor(index))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                            .strokeBorder(Color.primary.opacity(0.08))
+                                    }
                                     .frame(width: 24, height: 24)
                                     .padding(4)
                                     .overlay {
                                         if colorIndex == index {
-                                            Circle()
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
                                                 .strokeBorder(Theme.textPrimary, lineWidth: 2)
                                         }
                                     }
@@ -128,17 +133,20 @@ struct DeckEditorView: View {
 
     private var preview: some View {
         HStack(spacing: 12) {
-            DeckMark(emoji: emoji.isEmpty ? "📚" : emoji)
+            Text(emoji.isEmpty ? "📚" : emoji)
+                .font(.title2)
             Text(trimmedName.isEmpty ? "Nazwa grupy" : trimmedName)
                 .font(.headline)
-                .foregroundStyle(trimmedName.isEmpty ? Theme.textMuted : Theme.textPrimary)
+                .foregroundStyle(trimmedName.isEmpty ? Theme.noteInkMuted : Theme.noteInk)
                 .lineLimit(1)
             Spacer()
         }
-        .padding(16)
-        .cardSurface()
-        .deckTab(colorIndex)
-        .padding(.top, 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
+        .background(StickyNote(colorIndex: colorIndex, glueHeight: 20))
+        .rotationEffect(.degrees(-0.8))
+        .padding(.vertical, 8)
     }
 
     private func save() {

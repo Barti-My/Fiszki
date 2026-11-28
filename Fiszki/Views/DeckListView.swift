@@ -70,17 +70,18 @@ struct DeckListView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 32) {
                     TodayHeader(decks: decks, now: now)
-                    VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 16) {
                         Text("Twoje grupy")
                             .font(.title3.weight(.semibold))
                             .foregroundStyle(Theme.textPrimary)
-                        // Odstęp 20: 6 zajmuje zakładka grupy nad kafelkiem.
-                        LazyVStack(spacing: 20) {
-                            ForEach(decks) { deck in
+                        // Grupy jako karteczki przyklejone obok siebie, na końcu miejsce na nową.
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)], spacing: 20) {
+                            ForEach(Array(decks.enumerated()), id: \.element.persistentModelID) { index, deck in
                                 NavigationLink(value: deck) {
                                     DeckTile(deck: deck, now: now)
                                 }
                                 .buttonStyle(PressableStyle())
+                                .rotationEffect(Theme.tilt(index))
                                 .accessibilityIdentifier("deck-\(deck.name)")
                                 .contextMenu {
                                     Button(role: .destructive) {
@@ -90,6 +91,7 @@ struct DeckListView: View {
                                     }
                                 }
                             }
+                            NewDeckSlot { showingNewDeck = true }
                         }
                     }
                 }
@@ -170,9 +172,9 @@ private struct TodayHeader: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.textSecondary)
             StatStrip(items: [
-                .init(title: "Fiszki na dziś", value: "\(dueTotal)"),
-                .init(title: "Najdłuższy streak", value: PL.days(bestActive)),
-                .init(title: "Zaliczone dziś", value: "\(doneToday)/\(decks.count)"),
+                .init(title: "Na dziś", value: "\(dueTotal)"),
+                .init(title: "Streak", value: PL.days(bestActive)),
+                .init(title: "Zaliczone", value: "\(doneToday)/\(decks.count)"),
             ])
         }
     }
@@ -186,7 +188,7 @@ private struct TodayHeader: View {
     }
 }
 
-// MARK: - Kafelek grupy
+// MARK: - Karteczka grupy
 
 struct DeckTile: View {
     let deck: Deck
@@ -197,28 +199,32 @@ struct DeckTile: View {
         let streak = deck.displayedStreak(now: now)
         let done = deck.isStreakDoneToday(now: now)
 
-        HStack(spacing: 12) {
-            DeckMark(emoji: deck.emoji)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(deck.name)
-                    .font(.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                Text(subtitle(counts))
-                    .font(.subheadline)
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center) {
+                Text(deck.emoji)
+                    .font(.title2)
+                    .accessibilityHidden(true)
+                Spacer(minLength: 8)
+                StreakBadge(count: streak, active: done, onNote: true)
             }
-            Spacer(minLength: 8)
-            StreakBadge(count: streak, active: done)
+            Spacer(minLength: 12)
+            Text(deck.name)
+                .font(.headline)
+                .foregroundStyle(Theme.noteInk)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            Text(subtitle(counts))
+                .font(.footnote)
+                .foregroundStyle(Theme.noteInkSecondary)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .padding(.top, 4)
         }
         .padding(16)
-        .cardSurface()
-        .deckTab(deck.colorIndex)
-        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius, style: .continuous))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .aspectRatio(1, contentMode: .fit)
+        .background(StickyNote(colorIndex: deck.colorIndex))
+        .contentShape(Rectangle())
     }
 
     private func subtitle(_ counts: DeckCounts) -> String {
@@ -229,6 +235,32 @@ struct DeckTile: View {
         if due > 0 { parts.append("\(due) do powtórki") }
         if counts.new > 0 { parts.append("\(counts.new) nowe") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Puste miejsce na kolejną karteczkę — otwiera tworzenie grupy.
+private struct NewDeckSlot: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.title3)
+                Text("Nowa grupa")
+                    .font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity)
+            .aspectRatio(1, contentMode: .fit)
+            .background {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .strokeBorder(Theme.textMuted.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("newDeckSlot")
     }
 }
 
@@ -243,14 +275,14 @@ private struct EmptyDecksView: View {
         VStack(spacing: 0) {
             Spacer()
 
-            // Dwie papierowe fiszki: pytanie z tyłu, odpowiedź z przodu.
+            // Dwie karteczki: pytanie i odpowiedź, przyklejone jedna na drugiej.
             ZStack {
-                sampleCard(label: "Pytanie", word: "to achieve")
+                sampleNote(label: "Pytanie", word: "to achieve", colorIndex: 0)
                     .rotationEffect(.degrees(-6))
-                    .offset(x: -16, y: -12)
-                sampleCard(label: "Odpowiedź", word: "osiągnąć")
-                    .rotationEffect(.degrees(3))
-                    .offset(x: 16, y: 12)
+                    .offset(x: -40, y: -16)
+                sampleNote(label: "Odpowiedź", word: "osiągnąć", colorIndex: 1)
+                    .rotationEffect(.degrees(4))
+                    .offset(x: 40, y: 16)
             }
             .accessibilityHidden(true)
 
@@ -287,21 +319,20 @@ private struct EmptyDecksView: View {
         .padding(24)
     }
 
-    private func sampleCard(label: String, word: String) -> some View {
+    private func sampleNote(label: String, word: String, colorIndex: Int) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label)
                 .font(.caption)
-                .foregroundStyle(Theme.textMuted)
-                .frame(height: 36, alignment: .center)
+                .foregroundStyle(Theme.noteInkMuted)
             Spacer(minLength: 0)
             Text(word)
                 .font(.system(size: 24, design: .serif))
-                .foregroundStyle(Theme.textPrimary)
+                .foregroundStyle(Theme.noteInk)
                 .frame(maxWidth: .infinity)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .frame(width: 200, height: 128)
-        .background(PaperCard(cornerRadius: 12, headerHeight: 36, lineSpacing: 24))
+        .padding(16)
+        .frame(width: 152, height: 152)
+        .background(StickyNote(colorIndex: colorIndex, glueHeight: 20))
     }
 }

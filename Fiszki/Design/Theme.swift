@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Wygląd aplikacji: kartoteka z papierowymi fiszkami.
-/// Spokojne, lekko ciepłe szarości; kolor niosą tylko fiszka, zakładki grup i oceny.
+/// Wygląd aplikacji: karteczki samoprzylepne na spokojnym tle.
+/// Interfejs w lekko ciepłych szarościach; kolor niosą karteczki grup, fiszka i oceny.
 enum Theme {
     // MARK: Neutralna rampa
 
@@ -18,27 +18,21 @@ enum Theme {
     /// Atramentowy granat — główna akcja w pasku, zaznaczenie, postęp.
     static let accent = Color(light: 0x2B55C8, dark: 0x7FA2F0)
 
-    // MARK: Papierowa fiszka
+    /// Tekst na głównym przycisku w kolorze akcentu.
+    static let onAccent = Color(light: 0xFFFFFF, dark: 0x141413)
 
-    static let paper = Color(light: 0xFBF8F1, dark: 0x22201D)
-    static let paperRule = Color(light: 0xD9675E, dark: 0xB4574F).opacity(0.55)
-    static let paperLine = Color(light: 0x7C9CCB, dark: 0x7C9CCB).opacity(0.22)
+    // MARK: Karteczki samoprzylepne
 
-    /// Płomień streaka, gdy dzień jest zaliczony.
-    static let flame = Color(light: 0xE0622A, dark: 0xF07A3E)
-
-    // MARK: Zakładki grup
-
-    /// Kolory zakładek przekładek — po jednym na grupę.
+    /// Kolory karteczek — po jednym na grupę. W trybie ciemnym przygaszone, tekst zawsze ciemny.
     static let deckPalette: [Color] = [
-        Color(light: 0x4F6BB0, dark: 0x7189C9), // granat
-        Color(light: 0xC8553D, dark: 0xD9705A), // cegła
-        Color(light: 0x3E8E7E, dark: 0x5AAA99), // morska zieleń
-        Color(light: 0xB5487A, dark: 0xCB6B96), // malina
-        Color(light: 0x5E8C3A, dark: 0x7CA858), // mech
-        Color(light: 0xC98A1E, dark: 0xDCA244), // ochra
-        Color(light: 0x3D8DB5, dark: 0x5EA8CC), // błękit
-        Color(light: 0x7A5BA6, dark: 0x9479BE), // śliwka
+        Color(light: 0xFFE58A, dark: 0xD6C063), // żółta
+        Color(light: 0xFFC2D4, dark: 0xD59AAC), // różowa
+        Color(light: 0xC9EBB1, dark: 0xA3C48C), // zielona
+        Color(light: 0xBCDDF5, dark: 0x94B5CD), // błękitna
+        Color(light: 0xFFD0A1, dark: 0xD6A97C), // pomarańczowa
+        Color(light: 0xD9C8F3, dark: 0xB1A1CB), // liliowa
+        Color(light: 0xB9E8D9, dark: 0x93C1B2), // miętowa
+        Color(light: 0xFFC2B3, dark: 0xD69B8D), // koralowa
     ]
 
     static var deckPaletteCount: Int { deckPalette.count }
@@ -47,6 +41,20 @@ enum Theme {
         let n = deckPalette.count
         return deckPalette[((index % n) + n) % n]
     }
+
+    /// Atrament na karteczce — ciemny w obu trybach, bo karteczka zawsze jest jasna.
+    static let noteInk = Color(hex: 0x23211D)
+    static let noteInkSecondary = Color(hex: 0x23211D, opacity: 0.72)
+    static let noteInkMuted = Color(hex: 0x23211D, opacity: 0.56)
+
+    /// Lekki przechył karteczki, jakby przyklejonej ręką. Stały dla danej pozycji.
+    static func tilt(_ index: Int) -> Angle {
+        let tilts: [Double] = [-1.4, 1.0, 0.6, -0.8, 1.3, -0.5]
+        return .degrees(tilts[((index % tilts.count) + tilts.count) % tilts.count])
+    }
+
+    /// Płomień streaka, gdy dzień jest zaliczony.
+    static let flame = Color(light: 0xE0622A, dark: 0xF07A3E)
 
     // MARK: Promienie
 
@@ -118,16 +126,16 @@ struct AppBackground: View {
 
 // MARK: - Style przycisków
 
-/// Główna akcja: grafit z jasnym tekstem (w trybie ciemnym odwrotnie).
+/// Główna akcja: atramentowy granat.
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
-            .foregroundStyle(Theme.background)
+            .foregroundStyle(Theme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Theme.textPrimary, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .background(Theme.accent, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
             .opacity(isEnabled ? (configuration.isPressed ? 0.88 : 1) : 0.4)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.app(0.15), value: configuration.isPressed)

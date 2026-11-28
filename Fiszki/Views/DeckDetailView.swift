@@ -1,5 +1,6 @@
 import SwiftUI
 import SwiftData
+import UniformTypeIdentifiers
 
 struct DeckDetailView: View {
     let deck: Deck
@@ -13,6 +14,8 @@ struct DeckDetailView: View {
     @State private var editingDeck = false
     @State private var confirmDelete = false
     @State private var search = ""
+    @State private var showingImporter = false
+    @State private var alert: AppAlert?
 
     enum StudyMode: Identifiable {
         case normal, extra
@@ -78,6 +81,14 @@ struct DeckDetailView: View {
         .sheet(isPresented: $editingDeck) {
             DeckEditorView(deck: deck)
         }
+        .fileImporter(
+            isPresented: $showingImporter,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: true
+        ) { result in
+            handleImport(result)
+        }
+        .appAlert($alert)
         .confirmationDialog("Usunąć grupę „\(deck.name)”?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Usuń grupę", role: .destructive, action: deleteDeck)
         } message: {
@@ -132,21 +143,79 @@ struct DeckDetailView: View {
                 StatTile(title: "Powtórki", value: "\(counts.review)", icon: "arrow.triangle.2.circlepath", tint: Rating.good.color)
             }
 
+            if !deck.cards.isEmpty {
+                directionPicker
+            }
+
             studyButton(counts: counts)
         }
         .padding(.vertical, 8)
     }
 
+    private var directionBinding: Binding<StudyDirection> {
+        Binding(
+            get: { deck.direction },
+            set: { newValue in
+                deck.direction = newValue
+                try? context.save()
+            }
+        )
+    }
+
+    private var directionPicker: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Kierunek nauki", systemImage: "arrow.left.arrow.right")
+                .font(.subheadline.weight(.bold))
+            Picker("Kierunek nauki", selection: directionBinding) {
+                ForEach(StudyDirection.allCases) { direction in
+                    Text(direction.title)
+                        .tag(direction)
+                        .accessibilityIdentifier("direction-\(direction.key)")
+                }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("directionPicker")
+            Text(directionHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+    }
+
+    /// Opis kierunku na przykładzie pierwszej fiszki, np. „to achieve” → „osiągnąć”.
+    private var directionHint: String {
+        guard let card = deck.cards.min(by: { $0.createdAt < $1.createdAt }) else { return "" }
+        switch deck.direction {
+        case .forward:
+            return "Pytanie: „\(card.front)” → odpowiedź: „\(card.back)”"
+        case .reverse:
+            return "Pytanie: „\(card.back)” → odpowiedź: „\(card.front)”"
+        case .mixed:
+            return "Raz „\(card.front)” → „\(card.back)”, raz odwrotnie — losowo przy każdej fiszce."
+        }
+    }
+
     @ViewBuilder
     private func studyButton(counts: DeckCounts) -> some View {
         if deck.cards.isEmpty {
-            Button {
-                addingCard = true
-            } label: {
-                Label("Dodaj pierwsze fiszki", systemImage: "plus")
+            VStack(spacing: 8) {
+                Button {
+                    addingCard = true
+                } label: {
+                    Label("Dodaj pierwsze fiszki", systemImage: "plus")
+                }
+                .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+                .accessibilityIdentifier("addFirstCardButton")
+                Button {
+                    showingImporter = true
+                } label: {
+                    Label("Dodaj z pliku JSON", systemImage: "square.and.arrow.down")
+                }
+                .buttonStyle(SecondaryButtonStyle())
             }
-            .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
-            .accessibilityIdentifier("addFirstCardButton")
         } else if counts.total > 0 {
             Button {
                 studyMode = .normal
@@ -187,6 +256,11 @@ struct DeckDetailView: View {
             } label: {
                 Label("Edytuj grupę", systemImage: "pencil")
             }
+            Button {
+                showingImporter = true
+            } label: {
+                Label("Dodaj fiszki z pliku JSON", systemImage: "square.and.arrow.down")
+            }
             ShareLink(
                 item: DeckExport(file: DeckImporter.export(deck)),
                 preview: SharePreview("\(deck.name).json")
@@ -221,6 +295,27 @@ struct DeckDetailView: View {
             context.delete(cards[index])
         }
         try? context.save()
+    }
+
+    private func handleImport(_ result: Result<[URL], Error>) {
+        switch result {
+        case .failure(let error):
+            alert = AppAlert(title: "Nie udało się otworzyć pliku", message: error.localizedDescription)
+        case .success(let urls):
+            do {
+                var files: [DeckFile] = []
+                for url in urls {
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    let data = try Data(contentsOf: url)
+                    files += try DeckFileCodec.decode(data, fallbackName: deck.name)
+                }
+                let summary = try DeckImporter.importCards(files, into: deck, context: context)
+                alert = AppAlert(title: "Dodano do „\(deck.name)”", message: summary.message)
+            } catch {
+                alert = AppAlert(title: "Błąd importu", message: error.localizedDescription)
+            }
+        }
     }
 
     private func deleteDeck() {

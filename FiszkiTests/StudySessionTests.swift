@@ -121,6 +121,66 @@ final class StudySessionTests: XCTestCase {
         XCTAssertEqual(deck.cards.count, 3)
     }
 
+    func testImportCardsIntoChosenDeck() throws {
+        let deck = try makeDeck(cards: 2)
+        let other = DeckFile(name: "Inna nazwa", cards: [CardFile(front: "f0", back: "b0"), CardFile(front: "nowa", back: "fiszka")])
+        let second = DeckFile(name: "Druga", cards: [CardFile(front: "NOWA", back: "Fiszka"), CardFile(front: "druga", back: "nowa")])
+
+        let summary = try DeckImporter.importCards([other, second], into: deck, context: context, now: now)
+
+        XCTAssertEqual(summary.decksCreated, 0)
+        XCTAssertEqual(summary.cardsAdded, 2)
+        XCTAssertEqual(summary.cardsSkipped, 2, "duplikaty z grupy i między plikami są pomijane")
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Deck>()).count, 1, "nie powstaje nowa grupa")
+        XCTAssertEqual(
+            deck.cards.sorted { $0.createdAt < $1.createdAt }.map(\.front),
+            ["f0", "f1", "nowa", "druga"],
+            "nowe fiszki na końcu, w kolejności z pliku"
+        )
+        XCTAssertFalse(summary.message.contains("grupy"), summary.message)
+    }
+
+    func testDirectionForwardAndReverse() throws {
+        let deck = try makeDeck(cards: 1)
+        let forward = session(deck)
+        XCTAssertEqual(forward.question, "f0")
+        XCTAssertEqual(forward.answer, "b0")
+
+        deck.direction = .reverse
+        let reverse = session(deck)
+        XCTAssertTrue(reverse.reversed)
+        XCTAssertEqual(reverse.question, "b0")
+        XCTAssertEqual(reverse.answer, "f0")
+        reverse.rate(.easy, now: now)
+        XCTAssertTrue(reverse.finished)
+        XCTAssertEqual(deck.cards[0].phase, .review, "postęp wspólny dla obu kierunków")
+    }
+
+    func testDirectionMixedPicksPerCard() throws {
+        let deck = try makeDeck(cards: 3)
+        deck.direction = .mixed
+        var flips = [true, false, true].makeIterator()
+        let s = StudySession(deck: deck, now: now, scheduler: Scheduler(calendar: cal), calendar: cal,
+                             randomBool: { flips.next() ?? false })
+
+        XCTAssertEqual(s.question, "b0")
+        s.reveal()
+        XCTAssertEqual(s.question, "b0", "kierunek nie zmienia się po odkryciu")
+        s.rate(.easy, now: now)
+        XCTAssertEqual(s.question, "f1")
+        s.rate(.easy, now: now)
+        XCTAssertEqual(s.question, "b2")
+        XCTAssertEqual(s.answer, "f2")
+    }
+
+    func testDirectionIsSavedOnDeck() throws {
+        let deck = try makeDeck(cards: 1)
+        XCTAssertEqual(deck.direction, .forward)
+        deck.direction = .mixed
+        try context.save()
+        XCTAssertEqual(try context.fetch(FetchDescriptor<Deck>()).first?.direction, .mixed)
+    }
+
     func testExportRoundTrip() throws {
         let deck = try makeDeck(cards: 3)
         let exported = DeckImporter.export(deck)

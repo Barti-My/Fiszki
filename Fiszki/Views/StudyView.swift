@@ -47,8 +47,8 @@ struct StudyView: View {
             Spacer(minLength: 0)
 
             FlipCard(
-                front: card.front,
-                back: card.back,
+                front: session.question,
+                back: session.answer,
                 revealed: session.showAnswer,
                 colorIndex: deck.colorIndex
             )

@@ -4,7 +4,8 @@ Nowoczesna aplikacja do nauki fiszek na iOS — w stylu Anki, ale z ładniejszym
 
 - **Powtórki rozłożone w czasie (SM-2, jak w Anki).** Po odkryciu fiszki oceniasz, jak dobrze ją znałeś: **Znowu / Trudne / Dobrze / Łatwe**. Pod każdym przyciskiem widać, za ile fiszka wróci (np. `1 min`, `6 min`, `10 min`, `4 d`).
 - **Osobny streak 🔥 dla każdej grupy.** Dzień się liczy, gdy przerobisz wszystkie zaległe fiszki grupy. Pominięty dzień zeruje streak (rekord zostaje).
-- **Import z pliku JSON** oraz ręczne dodawanie i edycja grup i fiszek w aplikacji. Eksport grupy do JSON.
+- **Import z pliku JSON** oraz ręczne dodawanie i edycja grup i fiszek w aplikacji. Do istniejącej grupy można **dopisać kolejne słowa z pliku JSON**. Eksport grupy do JSON.
+- **Kierunek nauki dla każdej grupy:** *Normalnie* (np. angielski → polski), *Odwrotnie* (polski → angielski) albo *Losowo* (kierunek losowany przy każdej fiszce).
 - SwiftUI + SwiftData, iOS 17+, bez zewnętrznych zależności. Tryb ciemny i jasny.
 
 <p>
@@ -52,6 +53,22 @@ Puste fiszki i duplikaty są pomijane. Jeśli grupa o tej samej nazwie już istn
 
 Przykład: [`Samples/angielski.json`](Samples/angielski.json). Na iPhonie zapisz plik w aplikacji **Pliki** (np. iCloud Drive), a potem w Fiszkach: **+ → Importuj z pliku JSON**.
 
+### Dopisywanie słów do istniejącej grupy
+
+W grupie: **⋯ → Dodaj fiszki z pliku JSON**. Fiszki z pliku trafiają do tej grupy niezależnie od pola `name` w pliku (jeśli plik ma kilka grup, wszystkie fiszki trafią do otwartej grupy). Duplikaty są pomijane, a postęp nauki i streak zostają. Nowe słowa pojawią się w nauce jako nowe fiszki, w kolejności z pliku.
+
+## Kierunek nauki
+
+Na ekranie grupy, nad przyciskiem nauki, wybierasz kierunek:
+
+| Kierunek | Pytanie | Odpowiedź |
+|---|---|---|
+| Normalnie | `front` (np. *to achieve*) | `back` (*osiągnąć*) |
+| Odwrotnie | `back` (*osiągnąć*) | `front` (*to achieve*) |
+| Losowo | raz tak, raz tak — losowane przy każdej fiszce | |
+
+Wybór jest zapamiętany osobno dla każdej grupy. Postęp powtórek jest wspólny dla obu kierunków — to wciąż ta sama fiszka.
+
 ## Jak działają powtórki
 
 | Etap | Znowu | Trudne | Dobrze | Łatwe |
@@ -87,7 +104,7 @@ FiszkiTests/    testy jednostkowe (XCTest)
 
 ## Testy
 
-- `FiszkiTests` — testy jednostkowe: algorytm powtórek, streak, format JSON, sesja nauki, import.
-- `FiszkiUITests` — testy UI przechodzące przez aplikację jak użytkownik: pełna sesja ze streakiem, „Znowu” wracające w sesji, ćwiczenie dodatkowe, przerwana sesja, tworzenie grupy i fiszek, usuwanie, tryb ciemny.
+- `FiszkiTests` — testy jednostkowe: algorytm powtórek, streak, format JSON, sesja nauki, kierunek nauki, import (także dopisywanie do istniejącej grupy).
+- `FiszkiUITests` — testy UI przechodzące przez aplikację jak użytkownik: pełna sesja ze streakiem, „Znowu” wracające w sesji, ćwiczenie dodatkowe, przerwana sesja, nauka w odwrotnym kierunku, tworzenie grupy i fiszek, usuwanie, tryb ciemny.
 
 CI (GitHub Actions, macOS) buduje aplikację i uruchamia wszystkie testy przy każdym pushu. Zrzuty ekranu z testów UI są do pobrania jako artefakt `test-screenshots` w danym uruchomieniu.

@@ -43,22 +43,40 @@ enum DeckImporter {
                 summary.decksCreated += 1
             }
 
-            var known = Set(deck.cards.map { DeckFileCodec.duplicateKey(front: $0.front, back: $0.back) })
-            for (index, cardFile) in file.cards.enumerated() {
-                let key = DeckFileCodec.duplicateKey(front: cardFile.front, back: cardFile.back)
-                guard known.insert(key).inserted else {
-                    summary.cardsSkipped += 1
-                    continue
-                }
-                // Rosnące znaczniki czasu zachowują kolejność z pliku.
-                let card = Card(front: cardFile.front, back: cardFile.back, createdAt: now.addingTimeInterval(Double(index) * 0.001))
-                context.insert(card)
-                deck.cards.append(card)
-                summary.cardsAdded += 1
-            }
+            addCards(file.cards, to: deck, context: context, now: now, summary: &summary)
         }
         try context.save()
         return summary
+    }
+
+    /// Dopisuje do wskazanej grupy fiszki ze wszystkich grup w pliku (nazwa z pliku jest pomijana).
+    /// Duplikaty (już w grupie albo powtórzone w pliku) są pomijane, postęp nauki zostaje.
+    @discardableResult
+    static func importCards(_ files: [DeckFile], into deck: Deck, context: ModelContext, now: Date = .now) throws -> ImportSummary {
+        var summary = ImportSummary()
+        addCards(files.flatMap(\.cards), to: deck, context: context, now: now, summary: &summary)
+        try context.save()
+        return summary
+    }
+
+    private static func addCards(_ cards: [CardFile], to deck: Deck, context: ModelContext, now: Date, summary: inout ImportSummary) {
+        var known = Set(deck.cards.map { DeckFileCodec.duplicateKey(front: $0.front, back: $0.back) })
+        // Nowe fiszki trafiają na koniec grupy, w kolejności z pliku.
+        let start = max(now, (deck.cards.map(\.createdAt).max() ?? now).addingTimeInterval(0.001))
+        var index = 0
+        for cardFile in cards {
+            let key = DeckFileCodec.duplicateKey(front: cardFile.front, back: cardFile.back)
+            guard known.insert(key).inserted else {
+                summary.cardsSkipped += 1
+                continue
+            }
+            // Rosnące znaczniki czasu zachowują kolejność z pliku.
+            let card = Card(front: cardFile.front, back: cardFile.back, createdAt: start.addingTimeInterval(Double(index) * 0.001))
+            context.insert(card)
+            deck.cards.append(card)
+            summary.cardsAdded += 1
+            index += 1
+        }
     }
 
     static func export(_ deck: Deck) -> DeckFile {

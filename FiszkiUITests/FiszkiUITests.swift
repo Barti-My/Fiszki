@@ -169,6 +169,33 @@ final class FiszkiUITests: XCTestCase {
         snap("10-podsumowanie-dodatkowe")
     }
 
+    /// Kierunek „Odwrotnie”: pytanie z tyłu fiszki (po polsku), odpowiedź z przodu.
+    @MainActor
+    func testReverseDirectionShowsBackFirst() throws {
+        let app = launch()
+        addSampleDeck(app)
+        element(app, sampleDeck).tap()
+
+        let reverse = app.buttons["Odwrotnie"]
+        XCTAssertTrue(reverse.waitForExistence(timeout: 5))
+        reverse.tap()
+        XCTAssertTrue(reverse.isSelected)
+        XCTAssertTrue(app.staticTexts["Pytanie: „pies” → odpowiedź: „dog”"].waitForExistence(timeout: 3))
+        snap("20-kierunek-odwrotnie")
+
+        tap(app, "studyButton")
+        XCTAssertTrue(flashcard(app, showing: "pies").waitForExistence(timeout: 5), "Pytanie po polsku")
+        tap(app, "revealButton")
+        XCTAssertTrue(flashcard(app, showing: "pies: dog").waitForExistence(timeout: 3), "Odpowiedź po angielsku")
+        snap("21-odwrotna-odpowiedz")
+        tap(app, "rate-easy")
+        tap(app, "closeStudyButton")
+
+        // Wybór zostaje zapamiętany dla grupy.
+        XCTAssertTrue(app.buttons["Odwrotnie"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Odwrotnie"].isSelected)
+    }
+
     /// Przerwana sesja zapisuje postęp, ale nie zalicza dnia.
     @MainActor
     func testClosingSessionEarlyKeepsProgress() throws {

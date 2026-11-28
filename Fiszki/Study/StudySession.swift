@@ -8,6 +8,8 @@ final class StudySession {
     let isExtra: Bool
 
     private(set) var current: Card?
+    /// Czy bieżąca fiszka jest pokazana odwrotnie (pytanie = tył fiszki).
+    private(set) var reversed = false
     var showAnswer = false
     /// Liczba odpowiedzi (fiszka „Znowu” liczy się kilka razy).
     private(set) var reviewed = 0
@@ -25,12 +27,23 @@ final class StudySession {
     private var learning: [Card] = []
     private let scheduler: Scheduler
     private let calendar: Calendar
+    private let direction: StudyDirection
+    private let randomBool: () -> Bool
 
-    init(deck: Deck, extra: Bool = false, now: Date = .now, scheduler: Scheduler = Scheduler(), calendar: Calendar = .current) {
+    init(
+        deck: Deck,
+        extra: Bool = false,
+        now: Date = .now,
+        scheduler: Scheduler = Scheduler(),
+        calendar: Calendar = .current,
+        randomBool: @escaping () -> Bool = { Bool.random() }
+    ) {
         self.deck = deck
         self.isExtra = extra
         self.scheduler = scheduler
         self.calendar = calendar
+        self.direction = deck.direction
+        self.randomBool = randomBool
         let streak = deck.displayedStreak(now: now, calendar: calendar)
         self.streakBefore = streak
         self.streakAfter = streak
@@ -59,6 +72,26 @@ final class StudySession {
     var progress: Double {
         let total = reviewed + remaining
         return total == 0 ? 1 : Double(reviewed) / Double(total)
+    }
+
+    /// Tekst pytania bieżącej fiszki (zależy od kierunku nauki).
+    var question: String {
+        guard let current else { return "" }
+        return reversed ? current.back : current.front
+    }
+
+    /// Tekst odpowiedzi bieżącej fiszki.
+    var answer: String {
+        guard let current else { return "" }
+        return reversed ? current.front : current.back
+    }
+
+    private func pickReversed() -> Bool {
+        switch direction {
+        case .forward: return false
+        case .reverse: return true
+        case .mixed: return randomBool()
+        }
     }
 
     func intervalLabels(now: Date = .now) -> [Rating: String] {
@@ -105,6 +138,7 @@ final class StudySession {
             current = nil
             finish(now: now)
         }
+        if current != nil { reversed = pickReversed() }
     }
 
     private func finish(now: Date) {

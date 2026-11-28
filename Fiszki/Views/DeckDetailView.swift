@@ -34,8 +34,8 @@ struct DeckDetailView: View {
 
                 Section {
                     if filteredCards.isEmpty {
-                        Text(search.isEmpty ? "Brak fiszek. Dodaj pierwszą przyciskiem +." : "Nic nie znaleziono.")
-                            .foregroundStyle(.secondary)
+                        Text(search.isEmpty ? "Brak fiszek. Dodaj pierwszą przyciskiem +" : "Nic nie znaleziono")
+                            .foregroundStyle(Theme.textSecondary)
                     }
                     ForEach(filteredCards) { card in
                         Button {
@@ -49,7 +49,11 @@ struct DeckDetailView: View {
                     .onDelete(perform: deleteCards)
                 } header: {
                     Text("Fiszki · \(deck.cards.count)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Theme.textSecondary)
+                        .textCase(nil)
                 }
+                .listRowBackground(Theme.surface)
             }
         }
         .scrollContentBackground(.hidden)
@@ -104,44 +108,39 @@ struct DeckDetailView: View {
         let streak = deck.displayedStreak(now: now)
         let doneToday = deck.isStreakDoneToday(now: now)
 
-        VStack(spacing: 14) {
-            VStack(spacing: 10) {
-                Text(deck.emoji)
-                    .font(.system(size: 54))
-                Text(deck.name)
-                    .font(.title.weight(.heavy))
-                    .multilineTextAlignment(.center)
-                HStack(spacing: 10) {
-                    StreakBadge(count: streak, active: doneToday)
-                        .accessibilityIdentifier("streakBadge")
-                    Text("Rekord: \(PL.days(deck.bestStreak))")
-                        .font(.subheadline.weight(.semibold))
-                        .opacity(0.85)
-                }
-                Text(doneToday ? "Dzisiejszy dzień zaliczony 🔥" : streakHint(counts: counts, streak: streak))
-                    .font(.footnote.weight(.medium))
-                    .opacity(0.85)
-                    .multilineTextAlignment(.center)
-            }
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 26)
-            .padding(.horizontal, 16)
-            .background {
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(Theme.gradient(deck.colorIndex))
-                    .overlay(alignment: .bottomLeading) {
-                        Circle().fill(.white.opacity(0.1)).frame(width: 180, height: 180).offset(x: -60, y: 70)
+        VStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    DeckMark(emoji: deck.emoji, size: 48)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(deck.name)
+                            .font(.title2.weight(.semibold))
+                            .foregroundStyle(Theme.textPrimary)
+                            .lineLimit(3)
+                        HStack(spacing: 12) {
+                            StreakBadge(count: streak, active: doneToday)
+                                .accessibilityIdentifier("streakBadge")
+                            Text("Rekord: \(PL.days(deck.bestStreak))")
+                                .font(.subheadline)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                    Spacer(minLength: 0)
+                }
+                Text(doneToday ? "Dzisiejszy dzień zaliczony" : streakHint(counts: counts, streak: streak))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
             }
-            .shadow(color: Theme.colors(deck.colorIndex)[0].opacity(0.35), radius: 18, y: 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(20)
+            .cardSurface(radius: Theme.panelRadius)
+            .deckTab(deck.colorIndex, inset: 20)
 
-            HStack(spacing: 10) {
-                StatTile(title: "Nowe", value: "\(counts.new)", icon: "sparkles", tint: Rating.easy.color)
-                StatTile(title: "W nauce", value: "\(counts.learning)", icon: "brain.head.profile", tint: Rating.hard.color)
-                StatTile(title: "Powtórki", value: "\(counts.review)", icon: "arrow.triangle.2.circlepath", tint: Rating.good.color)
-            }
+            StatStrip(items: [
+                .init(title: "Nowe", value: "\(counts.new)"),
+                .init(title: "W nauce", value: "\(counts.learning)"),
+                .init(title: "Powtórki", value: "\(counts.review)"),
+            ])
 
             if !deck.cards.isEmpty {
                 directionPicker
@@ -149,7 +148,8 @@ struct DeckDetailView: View {
 
             studyButton(counts: counts)
         }
-        .padding(.vertical, 8)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
     }
 
     private var directionBinding: Binding<StudyDirection> {
@@ -173,42 +173,47 @@ struct DeckDetailView: View {
     }
 
     private var directionPicker: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Kierunek nauki", systemImage: "arrow.left.arrow.right")
-                .font(.subheadline.weight(.bold))
-            Picker("Kierunek nauki", selection: directionBinding) {
-                ForEach(StudyDirection.allCases) { direction in
-                    Text(direction.title)
-                        .tag(direction)
-                        .accessibilityIdentifier("direction-\(direction.key)")
+        VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Kierunek nauki")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                Picker("Kierunek nauki", selection: directionBinding) {
+                    ForEach(StudyDirection.allCases) { direction in
+                        Text(direction.title)
+                            .tag(direction)
+                            .accessibilityIdentifier("direction-\(direction.key)")
+                    }
                 }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("directionPicker")
+                Text(directionHint)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2)
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("directionPicker")
-            Text(directionHint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
 
-            Label("Kolejność", systemImage: "shuffle")
-                .font(.subheadline.weight(.bold))
-                .padding(.top, 4)
-            Picker("Kolejność", selection: shuffledBinding) {
-                Text("Po kolei").tag(false)
-                Text("Wymieszane").tag(true)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Kolejność")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
+                Picker("Kolejność", selection: shuffledBinding) {
+                    Text("Po kolei").tag(false)
+                    Text("Wymieszane").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("orderPicker")
+                Text(deck.shuffled
+                     ? "Nowe słowa losowane z całej grupy, powtórki przemieszane z nowymi"
+                     : "Nowe słowa w kolejności z pliku")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(2)
             }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("orderPicker")
-            Text(deck.shuffled
-                 ? "Nowe słowa losowane z całej grupy, powtórki przemieszane z nowymi."
-                 : "Nowe słowa w kolejności z pliku.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
         }
-        .padding(14)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .cardSurface()
     }
 
     /// Opis kierunku na przykładzie pierwszej fiszki, np. „to achieve” → „osiągnąć”.
@@ -220,20 +225,20 @@ struct DeckDetailView: View {
         case .reverse:
             return "Pytanie: „\(card.back)” → odpowiedź: „\(card.front)”"
         case .mixed:
-            return "Raz „\(card.front)” → „\(card.back)”, raz odwrotnie — losowo przy każdej fiszce."
+            return "Raz „\(card.front)” → „\(card.back)”, raz odwrotnie — losowo przy każdej fiszce"
         }
     }
 
     @ViewBuilder
     private func studyButton(counts: DeckCounts) -> some View {
         if deck.cards.isEmpty {
-            VStack(spacing: 8) {
+            VStack(spacing: 12) {
                 Button {
                     addingCard = true
                 } label: {
                     Label("Dodaj pierwsze fiszki", systemImage: "plus")
                 }
-                .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+                .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("addFirstCardButton")
                 Button {
                     showingImporter = true
@@ -248,12 +253,13 @@ struct DeckDetailView: View {
             } label: {
                 Label("Ucz się · \(counts.total)", systemImage: "play.fill")
             }
-            .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("studyButton")
         } else {
-            VStack(spacing: 8) {
-                Text("Na dziś wszystko zrobione 🎉")
+            VStack(spacing: 12) {
+                Text("Na dziś wszystko zrobione")
                     .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
                     .accessibilityIdentifier("allDoneText")
                 let newLeft = deck.newCardsSorted.count
                 if newLeft > 0 {
@@ -262,19 +268,20 @@ struct DeckDetailView: View {
                     } label: {
                         Label(
                             "Więcej nowych słów · \(min(newLeft, StudyDefaults.moreNewSessionSize))",
-                            systemImage: deck.shuffled ? "shuffle" : "sparkles"
+                            systemImage: deck.shuffled ? "shuffle" : "plus"
                         )
                     }
-                    .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+                    .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("moreNewButton")
                     Text("Nowe słowa w grupie: \(newLeft). Streak już zaliczony — to nauka ponad limit.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
                 }
                 Button {
                     studyMode = .extra
                 } label: {
-                    Label("Ćwicz dodatkowo", systemImage: "dumbbell.fill")
+                    Label("Ćwicz dodatkowo", systemImage: "arrow.counterclockwise")
                 }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("extraStudyButton")
@@ -285,10 +292,10 @@ struct DeckDetailView: View {
     private func streakHint(counts: DeckCounts, streak: Int) -> String {
         if counts.total > 0 {
             return streak > 0
-                ? "Przerób zaległe fiszki, żeby utrzymać streak."
-                : "Przerób zaległe fiszki, żeby zacząć streak."
+                ? "Przerób zaległe fiszki, żeby utrzymać streak"
+                : "Przerób zaległe fiszki, żeby zacząć streak"
         }
-        return "Nic nie zalega — „Ćwicz dodatkowo” zalicza dzień."
+        return "Nic nie zalega — „Ćwicz dodatkowo” zalicza dzień"
     }
 
     private var menu: some View {
@@ -316,7 +323,7 @@ struct DeckDetailView: View {
                 Label("Usuń grupę", systemImage: "trash")
             }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            Image(systemName: "ellipsis")
         }
     }
 
@@ -377,23 +384,27 @@ private struct CardRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(card.front)
-                    .font(.body.weight(.semibold))
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                 Text(card.back)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            Text(dueText)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(tint)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(tint.opacity(0.14), in: Capsule())
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 6, height: 6)
+                Text(dueText)
+                    .font(.footnote.monospaced())
+                    .foregroundStyle(Theme.textSecondary)
+            }
         }
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
     }
 
@@ -402,9 +413,10 @@ private struct CardRow: View {
         return IntervalFormatter.until(card.due, now: now)
     }
 
+    /// Kropka stanu: nowa, w nauce, zaległa albo zaplanowana powtórka.
     private var tint: Color {
         switch card.phase {
-        case .new: return Rating.easy.color
+        case .new: return Theme.textMuted
         case .learning, .relearning: return Rating.hard.color
         case .review: return card.due <= now ? Rating.again.color : Rating.good.color
         }

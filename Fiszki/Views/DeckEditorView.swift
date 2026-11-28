@@ -49,13 +49,20 @@ struct DeckEditorView: View {
                             } label: {
                                 Text(option)
                                     .font(.title2)
-                                    .frame(width: 38, height: 38)
+                                    .frame(maxWidth: .infinity, minHeight: 36)
                                     .background(
-                                        emoji == option ? Theme.accent.opacity(0.25) : Color.clear,
+                                        emoji == option ? Theme.raised : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     )
+                                    .overlay {
+                                        if emoji == option {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(Theme.accent, lineWidth: 1.5)
+                                        }
+                                    }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(emoji == option ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
@@ -66,24 +73,25 @@ struct DeckEditorView: View {
                 }
 
                 Section("Kolor") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 8) {
                         ForEach(0..<Theme.deckPaletteCount, id: \.self) { index in
                             Button {
-                                withAnimation(.spring(response: 0.3)) { colorIndex = index }
+                                withAnimation(.app(0.15)) { colorIndex = index }
                             } label: {
                                 Circle()
-                                    .fill(Theme.gradient(index))
-                                    .frame(width: 32, height: 32)
+                                    .fill(Theme.deckColor(index))
+                                    .frame(width: 24, height: 24)
+                                    .padding(4)
                                     .overlay {
                                         if colorIndex == index {
-                                            Image(systemName: "checkmark")
-                                                .font(.caption.weight(.heavy))
-                                                .foregroundStyle(.white)
+                                            Circle()
+                                                .strokeBorder(Theme.textPrimary, lineWidth: 2)
                                         }
                                     }
-                                    .scaleEffect(colorIndex == index ? 1.12 : 1)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Kolor \(index + 1)")
+                            .accessibilityAddTraits(colorIndex == index ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
@@ -110,7 +118,7 @@ struct DeckEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Zapisz", action: save)
-                        .fontWeight(.bold)
+                        .fontWeight(.semibold)
                         .accessibilityIdentifier("saveDeckButton")
                         .disabled(trimmedName.isEmpty)
                 }
@@ -119,19 +127,18 @@ struct DeckEditorView: View {
     }
 
     private var preview: some View {
-        HStack(spacing: 14) {
-            Text(emoji.isEmpty ? "📚" : emoji)
-                .font(.system(size: 30))
-                .frame(width: 54, height: 54)
-                .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        HStack(spacing: 12) {
+            DeckMark(emoji: emoji.isEmpty ? "📚" : emoji)
             Text(trimmedName.isEmpty ? "Nazwa grupy" : trimmedName)
-                .font(.title3.weight(.bold))
+                .font(.headline)
+                .foregroundStyle(trimmedName.isEmpty ? Theme.textMuted : Theme.textPrimary)
                 .lineLimit(1)
             Spacer()
         }
-        .foregroundStyle(.white)
         .padding(16)
-        .background(Theme.gradient(colorIndex), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .cardSurface()
+        .deckTab(colorIndex)
+        .padding(.top, 8)
     }
 
     private func save() {

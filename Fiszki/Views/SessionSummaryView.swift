@@ -7,21 +7,18 @@ struct SessionSummaryView: View {
     let streakBefore: Int
     let streakAfter: Int
     let dayCompleted: Bool
-    let colorIndex: Int
     let onDone: () -> Void
 
     @State private var shownStreak: Int
-    @State private var bounce = 0
-    @State private var glow = false
+    @State private var streakTick = 0
 
-    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void) {
+    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, onDone: @escaping () -> Void) {
         self.reviewed = reviewed
         self.cardsStudied = cardsStudied
         self.ratingCounts = ratingCounts
         self.streakBefore = streakBefore
         self.streakAfter = streakAfter
         self.dayCompleted = dayCompleted
-        self.colorIndex = colorIndex
         self.onDone = onDone
         _shownStreak = State(initialValue: streakBefore)
     }
@@ -29,55 +26,39 @@ struct SessionSummaryView: View {
     private var streakGrew: Bool { streakAfter > streakBefore }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 0) {
             Spacer()
 
-            ZStack {
-                Circle()
-                    .fill(Theme.flame)
-                    .frame(width: 200, height: 200)
-                    .blur(radius: 60)
-                    .opacity(glow ? 0.7 : 0.25)
-                Image(systemName: "flame.fill")
-                    .font(.system(size: 110, weight: .bold))
-                    .foregroundStyle(Theme.flame)
-                    .symbolEffect(.bounce, value: bounce)
-                    .shadow(color: .orange.opacity(0.5), radius: 20, y: 8)
-            }
+            VStack(spacing: 16) {
+                HStack(alignment: .center, spacing: 12) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 36))
+                        .foregroundStyle(dayCompleted ? Theme.flame : Theme.textMuted)
+                        .accessibilityHidden(true)
+                    Text("\(shownStreak)")
+                        .font(.system(size: 80, weight: .regular, design: .serif))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
+                        .contentTransition(.numericText(value: Double(shownStreak)))
+                        .accessibilityIdentifier("summaryStreak")
+                }
 
-            VStack(spacing: 6) {
-                Text("\(shownStreak)")
-                    .font(.system(size: 72, weight: .heavy, design: .rounded))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: Double(shownStreak)))
-                    .accessibilityIdentifier("summaryStreak")
-                Text(headline)
-                    .font(.title3.weight(.bold))
-                    .multilineTextAlignment(.center)
-                    .accessibilityIdentifier("summaryHeadline")
-                Text(subheadline)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                VStack(spacing: 8) {
+                    Text(headline)
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("summaryHeadline")
+                    Text(subheadline)
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
             }
 
             if reviewed > 0 {
-                HStack(spacing: 10) {
-                    ForEach(Rating.allCases) { rating in
-                        VStack(spacing: 4) {
-                            Text("\(ratingCounts[rating, default: 0])")
-                                .font(.title3.weight(.heavy))
-                                .foregroundStyle(rating.color)
-                            Text(rating.title)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 12)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
-                }
-                .padding(.top, 6)
+                RatingBreakdown(counts: ratingCounts)
+                    .padding(.top, 40)
             }
 
             Spacer()
@@ -85,32 +66,31 @@ struct SessionSummaryView: View {
             Button(action: onDone) {
                 Text("Gotowe")
             }
-            .buttonStyle(PrimaryButtonStyle(colorIndex: colorIndex))
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("doneButton")
         }
         .padding(24)
-        .sensoryFeedback(.success, trigger: bounce)
+        .sensoryFeedback(.success, trigger: streakTick)
         .onAppear {
             guard streakAfter != streakBefore else { return }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                withAnimation(.spring(response: 0.6, dampingFraction: 0.7)) {
+                withAnimation(.app(0.4)) {
                     shownStreak = streakAfter
-                    glow = true
                 }
-                bounce += 1
+                streakTick += 1
             }
         }
     }
 
     private var headline: String {
         if reviewed == 0 { return "Brak fiszek do nauki" }
-        if streakGrew { return "Streak rośnie! \(PL.days(streakAfter)) z rzędu" }
-        if streakAfter > 0 { return "Dobra robota! Streak: \(PL.days(streakAfter))" }
-        return "Dobra robota!"
+        if streakGrew { return "Streak rośnie: \(PL.days(streakAfter)) z rzędu" }
+        if streakAfter > 0 { return "Sesja zakończona · Streak: \(PL.days(streakAfter))" }
+        return "Sesja zakończona"
     }
 
     private var subheadline: String {
-        if reviewed == 0 { return "Wróć później, gdy fiszki będą do powtórki." }
+        if reviewed == 0 { return "Wróć później, gdy fiszki będą do powtórki" }
         var base = "Przerobiono \(PL.cards(cardsStudied))"
         if reviewed > cardsStudied {
             base += " (\(reviewed) " + PL.plural(reviewed, one: "odpowiedź", few: "odpowiedzi", many: "odpowiedzi") + ")"
@@ -120,5 +100,62 @@ struct SessionSummaryView: View {
             return base + " Wróć jutro, żeby nie przerwać serii."
         }
         return base + " Dokończ zaległe fiszki, żeby zaliczyć dzień."
+    }
+}
+
+/// Podział odpowiedzi na oceny: jeden pasek i liczby pod nim.
+private struct RatingBreakdown: View {
+    let counts: [Rating: Int]
+
+    private var total: Int {
+        Rating.allCases.reduce(0) { $0 + counts[$1, default: 0] }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Odpowiedzi")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+
+            GeometryReader { proxy in
+                let used = Rating.allCases.filter { counts[$0, default: 0] > 0 }
+                let gaps = CGFloat(max(used.count - 1, 0)) * 2
+                HStack(spacing: 2) {
+                    ForEach(used) { rating in
+                        Rectangle()
+                            .fill(rating.color)
+                            .frame(width: (proxy.size.width - gaps) * CGFloat(counts[rating, default: 0]) / CGFloat(max(total, 1)))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+            .frame(height: 12)
+            .accessibilityHidden(true)
+
+            HStack(spacing: 0) {
+                ForEach(Rating.allCases) { rating in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(counts[rating, default: 0])")
+                            .font(.title3.weight(.medium))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.textPrimary)
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(rating.color)
+                                .frame(width: 6, height: 6)
+                            Text(rating.title)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textSecondary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        .padding(20)
+        .cardSurface(radius: Theme.panelRadius)
     }
 }

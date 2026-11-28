@@ -6,6 +6,8 @@ import Observation
 final class StudySession {
     let deck: Deck
     let isExtra: Bool
+    /// Sesja „Więcej nowych słów": kolejne nowe słowa ponad dzienny limit.
+    let isMoreNew: Bool
 
     private(set) var current: Card?
     /// Czy bieżąca fiszka jest pokazana odwrotnie (pytanie = tył fiszki).
@@ -33,13 +35,16 @@ final class StudySession {
     init(
         deck: Deck,
         extra: Bool = false,
+        moreNew: Bool = false,
         now: Date = .now,
         scheduler: Scheduler = Scheduler(),
         calendar: Calendar = .current,
-        randomBool: @escaping () -> Bool = { Bool.random() }
+        randomBool: @escaping () -> Bool = { Bool.random() },
+        shuffle: ([Card]) -> [Card] = { $0.shuffled() }
     ) {
         self.deck = deck
-        self.isExtra = extra
+        self.isExtra = extra && !moreNew
+        self.isMoreNew = moreNew
         self.scheduler = scheduler
         self.calendar = calendar
         self.direction = deck.direction
@@ -48,15 +53,26 @@ final class StudySession {
         self.streakBefore = streak
         self.streakAfter = streak
 
-        if extra {
+        if moreNew {
+            // Kolejne nowe słowa z grupy — po kolei albo losowo, zależnie od ustawienia grupy.
+            let pool = deck.shuffled ? shuffle(deck.newCardsSorted) : deck.newCardsSorted
+            queue = Array(pool.prefix(StudyDefaults.moreNewSessionSize))
+        } else if extra {
             // Ćwiczenie dodatkowe: fiszki z najbliższym terminem, potem nowe.
             let upcoming = deck.cards.filter { $0.phase != .new }.sorted { $0.due < $1.due }
             queue = Array((upcoming + deck.newCardsSorted).prefix(StudyDefaults.extraSessionSize))
+            if deck.shuffled { queue = shuffle(queue) }
         } else {
             let ahead = now.addingTimeInterval(StudyDefaults.learnAhead)
             let due = deck.dueCards(now: now)
-            let newOnes = Array(deck.newCardsSorted.prefix(deck.newRemainingToday(now: now, calendar: calendar)))
-            queue = due + newOnes
+            let limit = deck.newRemainingToday(now: now, calendar: calendar)
+            if deck.shuffled {
+                // Nowe słowa losowane z całej grupy, przemieszane z powtórkami.
+                let newOnes = Array(shuffle(deck.newCardsSorted).prefix(limit))
+                queue = shuffle(due + newOnes)
+            } else {
+                queue = due + Array(deck.newCardsSorted.prefix(limit))
+            }
             learning = deck.cards.filter {
                 ($0.phase == .learning || $0.phase == .relearning) && $0.due > now && $0.due <= ahead
             }

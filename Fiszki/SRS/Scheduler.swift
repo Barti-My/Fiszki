@@ -46,7 +46,7 @@ struct SchedulerConfig: Equatable {
     /// Kroki ponownej nauki po pomyłce (sekundy).
     var relearningSteps: [TimeInterval] = [600]
     var graduatingIntervalDays: Double = 1
-    var easyIntervalDays: Double = 4
+    var easyIntervalDays: Double = 1
     var startingEase: Double = 2.5
     var minimumEase: Double = 1.3
     var easyBonus: Double = 1.3

@@ -18,7 +18,7 @@ struct DeckDetailView: View {
     @State private var alert: AppAlert?
 
     enum StudyMode: Identifiable {
-        case normal, extra
+        case normal, extra, moreNew
         var id: Self { self }
     }
 
@@ -70,7 +70,7 @@ struct DeckDetailView: View {
             }
         }
         .fullScreenCover(item: $studyMode) { mode in
-            StudyView(deck: deck, extra: mode == .extra)
+            StudyView(deck: deck, extra: mode == .extra, moreNew: mode == .moreNew)
         }
         .sheet(item: $editingCard) { card in
             CardEditorView(deck: deck, card: card)
@@ -162,6 +162,16 @@ struct DeckDetailView: View {
         )
     }
 
+    private var shuffledBinding: Binding<Bool> {
+        Binding(
+            get: { deck.shuffled },
+            set: { newValue in
+                deck.shuffled = newValue
+                try? context.save()
+            }
+        )
+    }
+
     private var directionPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Kierunek nauki", systemImage: "arrow.left.arrow.right")
@@ -176,6 +186,22 @@ struct DeckDetailView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("directionPicker")
             Text(directionHint)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+
+            Label("Kolejność", systemImage: "shuffle")
+                .font(.subheadline.weight(.bold))
+                .padding(.top, 4)
+            Picker("Kolejność", selection: shuffledBinding) {
+                Text("Po kolei").tag(false)
+                Text("Wymieszane").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("orderPicker")
+            Text(deck.shuffled
+                 ? "Nowe słowa losowane z całej grupy, powtórki przemieszane z nowymi."
+                 : "Nowe słowa w kolejności z pliku.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
@@ -229,6 +255,22 @@ struct DeckDetailView: View {
                 Text("Na dziś wszystko zrobione 🎉")
                     .font(.headline)
                     .accessibilityIdentifier("allDoneText")
+                let newLeft = deck.newCardsSorted.count
+                if newLeft > 0 {
+                    Button {
+                        studyMode = .moreNew
+                    } label: {
+                        Label(
+                            "Więcej nowych słów · \(min(newLeft, StudyDefaults.moreNewSessionSize))",
+                            systemImage: deck.shuffled ? "shuffle" : "sparkles"
+                        )
+                    }
+                    .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+                    .accessibilityIdentifier("moreNewButton")
+                    Text("Nowe słowa w grupie: \(newLeft). Streak już zaliczony — to nauka ponad limit.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Button {
                     studyMode = .extra
                 } label: {

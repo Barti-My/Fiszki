@@ -90,7 +90,7 @@ final class FiszkiUITests: XCTestCase {
         XCTAssertTrue(again.label.hasSuffix("1 min"), again.label)
         XCTAssertTrue(element(app, "rate-hard").label.hasSuffix("6 min"), element(app, "rate-hard").label)
         XCTAssertTrue(element(app, "rate-good").label.hasSuffix("10 min"), element(app, "rate-good").label)
-        XCTAssertTrue(element(app, "rate-easy").label.hasSuffix("4 d"), element(app, "rate-easy").label)
+        XCTAssertTrue(element(app, "rate-easy").label.hasSuffix("1 d"), element(app, "rate-easy").label)
         sleep(1)
         snap("05-odpowiedz-i-oceny")
 

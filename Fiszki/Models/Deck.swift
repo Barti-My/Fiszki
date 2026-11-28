@@ -41,8 +41,13 @@ final class Deck {
     var newStudiedDay: Date?
     var newStudiedCount: Int = 0
 
+    /// Bez dziennego limitu nowych fiszek (wtedy `newPerDay` jest pomijane).
+    var newUnlimited: Bool = false
+
     /// Kierunek nauki — `StudyDirection.rawValue`.
     var directionRaw: Int = 0
+    /// Fiszki w losowej kolejności (nowe losowane z całej grupy) zamiast po kolei.
+    var shuffled: Bool = false
 
     // Streak — osobny dla każdej grupy
     var currentStreak: Int = 0

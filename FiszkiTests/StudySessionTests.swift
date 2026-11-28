@@ -96,18 +96,74 @@ final class StudySessionTests: XCTestCase {
     func testStreakAcrossDays() throws {
         let deck = try makeDeck(cards: 1)
         let day0 = session(deck)
-        day0.rate(.easy, now: now) // powtórka za 4 dni
+        day0.rate(.easy, now: now) // nowa + „Łatwe” = powtórka jutro
         XCTAssertEqual(deck.currentStreak, 1)
 
-        // Dzień 1: nic nie zalega — ćwiczenie dodatkowe zalicza dzień.
+        // Dzień 1: fiszka wraca w zwykłej sesji.
         let day1Time = TestClock.day(1)
-        XCTAssertFalse(deck.hasWorkToday(now: day1Time, calendar: cal))
-        let day1 = session(deck, extra: true, at: day1Time)
+        XCTAssertTrue(deck.hasWorkToday(now: day1Time, calendar: cal))
+        let day1 = session(deck, at: day1Time)
         XCTAssertEqual(day1.remaining, 1)
-        day1.rate(.good, now: day1Time)
+        day1.rate(.good, now: day1Time) // powtórka za 3 dni
         XCTAssertTrue(day1.finished)
         XCTAssertEqual(deck.currentStreak, 2)
-        XCTAssertEqual(day1.streakAfter, 2)
+
+        // Dzień 2: nic nie zalega — ćwiczenie dodatkowe zalicza dzień.
+        let day2Time = TestClock.day(2)
+        XCTAssertFalse(deck.hasWorkToday(now: day2Time, calendar: cal))
+        let day2 = session(deck, extra: true, at: day2Time)
+        XCTAssertEqual(day2.remaining, 1)
+        day2.rate(.good, now: day2Time)
+        XCTAssertTrue(day2.finished)
+        XCTAssertEqual(deck.currentStreak, 3)
+        XCTAssertEqual(day2.streakAfter, 3)
+    }
+
+    func testOrderedStaysInFileOrder() throws {
+        let deck = try makeDeck(cards: 5, newPerDay: 2)
+        let s = StudySession(deck: deck, now: now, scheduler: Scheduler(calendar: cal), calendar: cal,
+                             shuffle: { $0.reversed() })
+        XCTAssertEqual(s.current?.front, "f0", "„Po kolei” nie miesza")
+    }
+
+    func testShuffledPicksNewCardsFromWholeDeck() throws {
+        let deck = try makeDeck(cards: 5, newPerDay: 2)
+        deck.shuffled = true
+        let s = StudySession(deck: deck, now: now, scheduler: Scheduler(calendar: cal), calendar: cal,
+                             shuffle: { $0.reversed() })
+        XCTAssertEqual(s.remaining, 2)
+        // Losowanie z całej grupy: [f4, f3] z odwróconej listy, potem odwrócone przy mieszaniu z powtórkami.
+        let first = try XCTUnwrap(s.current?.front)
+        s.rate(.easy, now: now)
+        let second = try XCTUnwrap(s.current?.front)
+        XCTAssertEqual(Set([first, second]), ["f4", "f3"])
+    }
+
+    func testUnlimitedNewCards() throws {
+        let deck = try makeDeck(cards: 30, newPerDay: 5)
+        deck.newUnlimited = true
+        XCTAssertEqual(deck.counts(now: now, calendar: cal).new, 30)
+        XCTAssertEqual(session(deck).remaining, 30)
+    }
+
+    func testMoreNewWordsAfterDayDone() throws {
+        let deck = try makeDeck(cards: 15, newPerDay: 2)
+        let day = session(deck)
+        day.rate(.easy, now: now)
+        day.rate(.easy, now: now)
+        XCTAssertTrue(day.dayCompleted)
+        XCTAssertEqual(deck.currentStreak, 1)
+
+        let more = StudySession(deck: deck, moreNew: true, now: now, scheduler: Scheduler(calendar: cal), calendar: cal)
+        XCTAssertTrue(more.isMoreNew)
+        XCTAssertFalse(more.isExtra)
+        XCTAssertEqual(more.remaining, StudyDefaults.moreNewSessionSize, "ponad dzienny limit")
+        XCTAssertEqual(more.current?.front, "f2", "kolejne słowa, nie te same co dziś")
+        for _ in 0..<StudyDefaults.moreNewSessionSize { more.rate(.easy, now: now) }
+        XCTAssertTrue(more.finished)
+        XCTAssertEqual(deck.newCardsSorted.count, 3)
+        XCTAssertEqual(deck.currentStreak, 1, "streak nie rośnie drugi raz tego samego dnia")
+        XCTAssertTrue(more.dayCompleted)
     }
 
     func testImportMergesIntoExistingDeck() throws {

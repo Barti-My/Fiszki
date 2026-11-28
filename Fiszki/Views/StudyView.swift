@@ -8,9 +8,9 @@ struct StudyView: View {
     @Environment(\.modelContext) private var context
     @State private var session: StudySession
 
-    init(deck: Deck, extra: Bool) {
+    init(deck: Deck, extra: Bool, moreNew: Bool = false) {
         self.deck = deck
-        _session = State(initialValue: StudySession(deck: deck, extra: extra))
+        _session = State(initialValue: StudySession(deck: deck, extra: extra, moreNew: moreNew))
     }
 
     var body: some View {
@@ -88,7 +88,7 @@ struct StudyView: View {
                     Text("\(deck.emoji) \(deck.name)")
                         .font(.subheadline.weight(.bold))
                         .lineLimit(1)
-                    Text(session.isExtra ? "Ćwiczenie dodatkowe" : card.phase.title)
+                    Text(session.isExtra ? "Ćwiczenie dodatkowe" : session.isMoreNew ? "Więcej nowych słów" : card.phase.title)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }

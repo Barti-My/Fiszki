@@ -11,6 +11,7 @@ struct DeckEditorView: View {
     @State private var emoji: String
     @State private var colorIndex: Int
     @State private var newPerDay: Int
+    @State private var newUnlimited: Bool
 
     init(deck: Deck?) {
         self.deck = deck
@@ -18,6 +19,7 @@ struct DeckEditorView: View {
         _emoji = State(initialValue: deck?.emoji ?? "📚")
         _colorIndex = State(initialValue: deck?.colorIndex ?? Int.random(in: 0..<Theme.deckPaletteCount))
         _newPerDay = State(initialValue: deck?.newPerDay ?? 20)
+        _newUnlimited = State(initialValue: deck?.newUnlimited ?? false)
     }
 
     private var trimmedName: String {
@@ -88,9 +90,14 @@ struct DeckEditorView: View {
                 }
 
                 Section {
+                    Toggle("Bez limitu nowych", isOn: $newUnlimited)
+                        .accessibilityIdentifier("unlimitedNewToggle")
                     Stepper("Nowe fiszki dziennie: \(newPerDay)", value: $newPerDay, in: 0...200, step: 5)
+                        .disabled(newUnlimited)
                 } footer: {
-                    Text("Tyle nowych fiszek trafia codziennie do nauki. Powtórki nie mają limitu.")
+                    Text(newUnlimited
+                         ? "Wszystkie nowe fiszki są dostępne od razu. Powtórki nie mają limitu."
+                         : "Tyle nowych fiszek trafia codziennie do nauki. Powtórki nie mają limitu.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -134,8 +141,10 @@ struct DeckEditorView: View {
             deck.emoji = finalEmoji
             deck.colorIndex = colorIndex
             deck.newPerDay = newPerDay
+            deck.newUnlimited = newUnlimited
         } else {
             let newDeck = Deck(name: trimmedName, emoji: finalEmoji, colorIndex: colorIndex, newPerDay: newPerDay)
+            newDeck.newUnlimited = newUnlimited
             context.insert(newDeck)
         }
         try? context.save()

@@ -27,6 +27,8 @@ final class StudySession {
 
     private var queue: [Card] = []
     private var learning: [Card] = []
+    /// Stan sprzed każdej oceny w tej sesji — do cofania po kolei.
+    private var history: [Snapshot] = []
     private let scheduler: Scheduler
     private let calendar: Calendar
     private let direction: StudyDirection
@@ -120,8 +122,53 @@ final class StudySession {
         showAnswer = true
     }
 
+    /// Czy jest ocena, którą można cofnąć.
+    var canUndo: Bool { !history.isEmpty }
+
+    /// Cofa ostatnią ocenę: fiszka wraca z odsłoniętą odpowiedzią i poprzednim stanem powtórek,
+    /// a licznik nowych słów i streak grupy wracają do stanu sprzed oceny.
+    func undo() {
+        guard let s = history.popLast() else { return }
+        s.card.srs = s.cardSRS
+        s.card.lastReviewed = s.cardLastReviewed
+        deck.newStudiedDay = s.newStudiedDay
+        deck.newStudiedCount = s.newStudiedCount
+        deck.streakState = s.deckStreak
+
+        current = s.card
+        reversed = s.reversed
+        showAnswer = true
+        queue = s.queue
+        learning = s.learning
+        reviewed = s.reviewed
+        cardsStudied = s.cardsStudied
+        seenCards = s.seenCards
+        ratingCounts = s.ratingCounts
+        finished = s.finished
+        streakAfter = s.streakAfter
+        dayCompleted = s.dayCompleted
+    }
+
     func rate(_ rating: Rating, now: Date = .now) {
         guard let card = current else { return }
+        history.append(Snapshot(
+            card: card,
+            cardSRS: card.srs,
+            cardLastReviewed: card.lastReviewed,
+            newStudiedDay: deck.newStudiedDay,
+            newStudiedCount: deck.newStudiedCount,
+            deckStreak: deck.streakState,
+            reversed: reversed,
+            queue: queue,
+            learning: learning,
+            reviewed: reviewed,
+            cardsStudied: cardsStudied,
+            seenCards: seenCards,
+            ratingCounts: ratingCounts,
+            finished: finished,
+            streakAfter: streakAfter,
+            dayCompleted: dayCompleted
+        ))
         let wasNew = card.phase == .new
         card.srs = scheduler.schedule(card.srs, rating: rating, now: now)
         card.lastReviewed = now
@@ -165,5 +212,27 @@ final class StudySession {
         }
         streakAfter = deck.displayedStreak(now: now, calendar: calendar)
         dayCompleted = deck.isStreakDoneToday(now: now, calendar: calendar)
+    }
+}
+
+private extension StudySession {
+    /// Wszystko, co zmienia jedna ocena — w sesji, w fiszce i w grupie.
+    struct Snapshot {
+        let card: Card
+        let cardSRS: SRSState
+        let cardLastReviewed: Date?
+        let newStudiedDay: Date?
+        let newStudiedCount: Int
+        let deckStreak: StreakState
+        let reversed: Bool
+        let queue: [Card]
+        let learning: [Card]
+        let reviewed: Int
+        let cardsStudied: Int
+        let seenCards: Set<ObjectIdentifier>
+        let ratingCounts: [Rating: Int]
+        let finished: Bool
+        let streakAfter: Int
+        let dayCompleted: Bool
     }
 }

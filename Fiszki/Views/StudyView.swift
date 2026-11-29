@@ -7,6 +7,8 @@ struct StudyView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var session: StudySession
+    /// Kierunek przejścia fiszek: przy cofaniu wjeżdżają z lewej.
+    @State private var goingBack = false
 
     init(deck: Deck, extra: Bool, moreNew: Bool = false) {
         self.deck = deck
@@ -25,7 +27,8 @@ struct StudyView: View {
                     streakAfter: session.streakAfter,
                     dayCompleted: session.dayCompleted,
                     colorIndex: deck.colorIndex,
-                    onDone: close
+                    onDone: close,
+                    onUndo: session.canUndo ? undo : nil
                 )
                 .transition(.opacity.combined(with: .offset(y: 8)))
             } else if let card = session.current {
@@ -54,8 +57,8 @@ struct StudyView: View {
             )
             .id(card.persistentModelID)
             .transition(.asymmetric(
-                insertion: .offset(x: 32).combined(with: .opacity),
-                removal: .offset(x: -32).combined(with: .opacity)
+                insertion: .offset(x: goingBack ? -32 : 32).combined(with: .opacity),
+                removal: .offset(x: goingBack ? 32 : -32).combined(with: .opacity)
             ))
             .onTapGesture { reveal() }
             .accessibilityIdentifier("flashcard")
@@ -73,17 +76,9 @@ struct StudyView: View {
     private func topBar(_ card: Card) -> some View {
         VStack(spacing: 12) {
             HStack {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(Theme.textPrimary)
-                        .frame(width: 40, height: 40)
-                        .background(Theme.surface, in: Circle())
-                        .overlay { Circle().strokeBorder(Theme.hairline) }
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Zakończ")
-                .accessibilityIdentifier("closeStudyButton")
+                CircleButton(systemImage: "xmark", action: close)
+                    .accessibilityLabel("Zakończ")
+                    .accessibilityIdentifier("closeStudyButton")
 
                 Spacer()
 
@@ -99,25 +94,35 @@ struct StudyView: View {
 
                 Spacer()
 
+                // Cofa ostatnią ocenę — fiszka wraca z odpowiedzią do ponownej oceny.
+                CircleButton(systemImage: "arrow.uturn.backward", action: undo)
+                    .disabled(!session.canUndo)
+                    .opacity(session.canUndo ? 1 : 0.35)
+                    .animation(.app(), value: session.canUndo)
+                    .accessibilityLabel("Cofnij ostatnią ocenę")
+                    .accessibilityIdentifier("undoButton")
+            }
+
+            HStack(spacing: 12) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.hairline)
+                        Capsule()
+                            .fill(Theme.accent)
+                            .frame(width: max(4, proxy.size.width * session.progress))
+                    }
+                }
+                .frame(height: 4)
+                .animation(.app(0.4), value: session.progress)
+
                 Text("\(session.remaining)")
-                    .font(.subheadline.weight(.medium).monospacedDigit())
+                    .font(.footnote.weight(.medium).monospacedDigit())
                     .foregroundStyle(Theme.textSecondary)
                     .contentTransition(.numericText(value: Double(session.remaining)))
-                    .frame(minWidth: 40, minHeight: 40)
+                    .frame(minWidth: 24, alignment: .trailing)
                     .accessibilityLabel("Pozostało: \(session.remaining)")
                     .accessibilityIdentifier("remainingCounter")
             }
-
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.hairline)
-                    Capsule()
-                        .fill(Theme.accent)
-                        .frame(width: max(4, proxy.size.width * session.progress))
-                }
-            }
-            .frame(height: 4)
-            .animation(.app(0.4), value: session.progress)
         }
         .padding(.top, 8)
         .padding(.bottom, 8)
@@ -153,10 +158,28 @@ struct StudyView: View {
     }
 
     private func rate(_ rating: Rating) {
-        withAnimation(.app(0.35)) {
-            session.rate(rating)
+        move(back: false) { session.rate(rating) }
+    }
+
+    private func undo() {
+        guard session.canUndo else { return }
+        move(back: true) { session.undo() }
+    }
+
+    /// Zmienia fiszkę z przejściem w odpowiednią stronę. Gdy kierunek się zmienia,
+    /// najpierw ustawiamy go na bieżącej fiszce, a samą zmianę robimy w następnym kroku —
+    /// inaczej znikająca fiszka odjechałaby w starą stronę.
+    private func move(back: Bool, _ change: @escaping () -> Void) {
+        let apply = {
+            withAnimation(.app(0.35)) { change() }
+            try? context.save()
         }
-        try? context.save()
+        if goingBack == back {
+            apply()
+        } else {
+            goingBack = back
+            DispatchQueue.main.async(execute: apply)
+        }
     }
 
     private func close() {
@@ -268,7 +291,7 @@ private struct RatingButton: View {
     let interval: String
     let action: () -> Void
 
-    @Environment(.colorScheme) private var scheme
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Button(action: action) {
@@ -291,7 +314,26 @@ private struct RatingButton: View {
             )
         }
         .buttonStyle(PressableStyle())
-        .accessibilityLabel("(rating.title), następnie za (interval)")
-        .accessibilityIdentifier("rate-(rating.key)")
+        .accessibilityLabel("\(rating.title), następnie za \(interval)")
+        .accessibilityIdentifier("rate-\(rating.key)")
+    }
+}
+
+// MARK: - Okrągły przycisk paska
+
+private struct CircleButton: View {
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(Theme.surface, in: Circle())
+                .overlay { Circle().strokeBorder(Theme.hairline) }
+        }
+        .buttonStyle(PressableStyle())
     }
 }

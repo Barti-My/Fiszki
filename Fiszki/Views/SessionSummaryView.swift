@@ -9,11 +9,13 @@ struct SessionSummaryView: View {
     let dayCompleted: Bool
     let colorIndex: Int
     let onDone: () -> Void
+    /// Cofnięcie ostatniej oceny (wraca do nauki) — `nil`, gdy nie ma czego cofać.
+    let onUndo: (() -> Void)?
 
     @State private var shownStreak: Int
     @State private var streakTick = 0
 
-    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void) {
+    init(reviewed: Int, cardsStudied: Int, ratingCounts: [Rating: Int], streakBefore: Int, streakAfter: Int, dayCompleted: Bool, colorIndex: Int, onDone: @escaping () -> Void, onUndo: (() -> Void)? = nil) {
         self.reviewed = reviewed
         self.cardsStudied = cardsStudied
         self.ratingCounts = ratingCounts
@@ -22,6 +24,7 @@ struct SessionSummaryView: View {
         self.dayCompleted = dayCompleted
         self.colorIndex = colorIndex
         self.onDone = onDone
+        self.onUndo = onUndo
         _shownStreak = State(initialValue: streakBefore)
     }
 
@@ -75,11 +78,23 @@ struct SessionSummaryView: View {
 
             Spacer()
 
-            Button(action: onDone) {
-                Text("Gotowe")
+            VStack(spacing: 8) {
+                Button(action: onDone) {
+                    Text("Gotowe")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("doneButton")
+
+                if let onUndo {
+                    Button(action: onUndo) {
+                        Label("Cofnij ostatnią ocenę", systemImage: "arrow.uturn.backward")
+                            .font(.subheadline.weight(.medium))
+                            .frame(minHeight: 44)
+                    }
+                    .tint(Theme.textSecondary)
+                    .accessibilityIdentifier("summaryUndoButton")
+                }
             }
-            .buttonStyle(PrimaryButtonStyle())
-            .accessibilityIdentifier("doneButton")
         }
         .padding(24)
         .sensoryFeedback(.success, trigger: streakTick)

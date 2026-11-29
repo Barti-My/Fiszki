@@ -196,6 +196,29 @@ final class FiszkiUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Odwrotnie"].isSelected)
     }
 
+    /// Cofnięcie oceny przywraca poprzednią fiszkę z odpowiedzią i licznik.
+    @MainActor
+    func testUndoLastRating() throws {
+        let app = launch()
+        addSampleDeck(app)
+        element(app, sampleDeck).tap()
+        tap(app, "studyButton")
+
+        let undo = element(app, "undoButton")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(undo.isEnabled, "na początku nie ma czego cofać")
+
+        revealAndRate(app, "easy")
+        XCTAssertEqual(element(app, "remainingCounter").label, "Pozostało: \(sampleCount - 1)")
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+
+        XCTAssertTrue(element(app, "rate-good").waitForExistence(timeout: 3), "po cofnięciu widać od razu oceny")
+        XCTAssertEqual(element(app, "remainingCounter").label, "Pozostało: \(sampleCount)")
+        snap("22-cofanie")
+        XCTAssertFalse(undo.isEnabled)
+    }
+
     /// Przerwana sesja zapisuje postęp, ale nie zalicza dnia.
     @MainActor
     func testClosingSessionEarlyKeepsProgress() throws {

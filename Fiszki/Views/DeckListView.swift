@@ -20,9 +20,6 @@ struct DeckListView: View {
                 }
             }
             .navigationTitle("Fiszki")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { addMenu }
-            }
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
             }
@@ -91,7 +88,10 @@ struct DeckListView: View {
                                     }
                                 }
                             }
-                            NewDeckSlot { showingNewDeck = true }
+                            NewDeckSlot(
+                                onCreate: { showingNewDeck = true },
+                                onImport: { showingImporter = true }
+                            )
                         }
                     }
                 }
@@ -101,27 +101,6 @@ struct DeckListView: View {
             }
             .scrollIndicators(.hidden)
         }
-    }
-
-    private var addMenu: some View {
-        Menu {
-            Button {
-                showingNewDeck = true
-            } label: {
-                Label("Nowa grupa", systemImage: "plus.rectangle.on.rectangle")
-            }
-            Button {
-                showingImporter = true
-            } label: {
-                Label("Importuj z pliku JSON", systemImage: "square.and.arrow.down")
-            }
-        } label: {
-            Image(systemName: "plus")
-                .font(.body.weight(.medium))
-                .frame(width: 36, height: 36)
-        }
-        .accessibilityLabel("Dodaj")
-        .accessibilityIdentifier("addMenu")
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -238,29 +217,48 @@ struct DeckTile: View {
     }
 }
 
-/// Puste miejsce na kolejną karteczkę — otwiera tworzenie grupy.
+/// Puste miejsce na kolejną karteczkę, tej samej wielkości co karteczka grupy:
+/// górna połowa tworzy nową grupę, dolna importuje grupy z pliku JSON.
 private struct NewDeckSlot: View {
-    let action: () -> Void
+    let onCreate: () -> Void
+    let onImport: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            VStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.title3)
-                Text("Nowa grupa")
-                    .font(.subheadline.weight(.medium))
-            }
-            .foregroundStyle(Theme.textSecondary)
-            .frame(maxWidth: .infinity)
+        Color.clear
             .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                VStack(spacing: 0) {
+                    half("Nowa grupa", systemImage: "plus", action: onCreate)
+                        .accessibilityIdentifier("newDeckSlot")
+                    Rectangle()
+                        .fill(Theme.textMuted.opacity(0.35))
+                        .frame(height: 1)
+                        .padding(.horizontal, 16)
+                        .accessibilityHidden(true)
+                    half("Importuj JSON", systemImage: "square.and.arrow.down", action: onImport)
+                        .accessibilityLabel("Importuj z pliku JSON")
+                        .accessibilityIdentifier("importSlot")
+                }
+            }
             .background {
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
                     .strokeBorder(Theme.textMuted.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4]))
             }
+    }
+
+    private func half(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: systemImage)
+                    .font(.title3)
+                Text(title)
+                    .font(.subheadline.weight(.medium))
+            }
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableStyle())
-        .accessibilityIdentifier("newDeckSlot")
     }
 }
 

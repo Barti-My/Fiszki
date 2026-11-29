@@ -2,7 +2,7 @@
 
 Nowoczesna aplikacja do nauki fiszek na iOS — w stylu Anki, ale z ładniejszym designem.
 
-- **Powtórki rozłożone w czasie (SM-2, jak w Anki).** Po odkryciu fiszki oceniasz, jak dobrze ją znałeś: **Znowu / Trudne / Dobrze / Łatwe**. Pod każdym przyciskiem widać, za ile fiszka wróci (np. `1 min`, `6 min`, `10 min`, `4 d`).
+- **Powtórki rozłożone w czasie (SM-2, jak w Anki).** Po odkryciu fiszki oceniasz, jak dobrze ją znałeś: **Znowu / Trudne / Dobrze / Łatwe**. Pod każdym przyciskiem widać, za ile fiszka wróci (np. `1 min`, `6 min`, `10 min`, `4 d`). Źle kliknięta ocena? Przycisk **↶ Cofnij** w górnym pasku cofa kolejne oceny z bieżącej sesji (także z ekranu podsumowania).
 - **Osobny streak 🔥 dla każdej grupy.** Dzień się liczy, gdy przerobisz wszystkie zaległe fiszki grupy. Pominięty dzień zeruje streak (rekord zostaje).
 - **Import z pliku JSON** oraz ręczne dodawanie i edycja grup i fiszek w aplikacji. Do istniejącej grupy można **dopisać kolejne słowa z pliku JSON**. Eksport grupy do JSON.
 - **Kierunek nauki dla każdej grupy:** *Normalnie* (np. angielski → polski), *Odwrotnie* (polski → angielski) albo *Losowo* (kierunek losowany przy każdej fiszce).
@@ -53,7 +53,7 @@ albo kilka grup naraz — tablica takich obiektów: `[ { "name": ... }, { "name"
 
 Puste fiszki i duplikaty są pomijane. Jeśli grupa o tej samej nazwie już istnieje, import **dopisze tylko nowe fiszki** — postęp nauki zostaje.
 
-Przykład: [`Samples/angielski.json`](Samples/angielski.json). Na iPhonie zapisz plik w aplikacji **Pliki** (np. iCloud Drive), a potem w Fiszkach: **+ → Importuj z pliku JSON**.
+Przykład: [`Samples/angielski.json`](Samples/angielski.json). Na iPhonie zapisz plik w aplikacji **Pliki** (np. iCloud Drive), a potem w Fiszkach dotknij **Importuj JSON** w pustym polu obok grup (albo **Importuj z pliku JSON** na pustym ekranie startowym).
 
 ### Dopisywanie słów do istniejącej grupy
 

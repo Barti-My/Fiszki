@@ -229,6 +229,74 @@ final class StudySessionTests: XCTestCase {
         XCTAssertEqual(s.answer, "f2")
     }
 
+    // MARK: - Cofanie
+
+    func testUndoRestoresCardAndSession() throws {
+        let deck = try makeDeck(cards: 3)
+        let s = session(deck)
+        XCTAssertFalse(s.canUndo)
+        let first = try XCTUnwrap(s.current)
+        let before = first.srs
+
+        s.reveal()
+        s.rate(.easy, now: now)
+        XCTAssertTrue(s.canUndo)
+        XCTAssertEqual(s.current?.front, "f1")
+        XCTAssertEqual(deck.newStudiedCount, 1)
+
+        s.undo()
+        XCTAssertTrue(s.current === first)
+        XCTAssertTrue(s.showAnswer, "po cofnięciu od razu widać odpowiedź i oceny")
+        XCTAssertEqual(first.srs, before)
+        XCTAssertNil(first.lastReviewed)
+        XCTAssertEqual(s.reviewed, 0)
+        XCTAssertEqual(s.cardsStudied, 0)
+        XCTAssertEqual(s.ratingCounts, [:])
+        XCTAssertEqual(s.remaining, 3)
+        XCTAssertEqual(deck.newStudiedCount, 0, "nowe słowo nie liczy się do dziennego limitu")
+        XCTAssertFalse(s.canUndo)
+
+        s.rate(.good, now: now)
+        XCTAssertEqual(s.ratingCounts[.good], 1)
+        XCTAssertNil(s.ratingCounts[.easy])
+    }
+
+    func testUndoSeveralStepsInOrder() throws {
+        let deck = try makeDeck(cards: 3)
+        let s = session(deck)
+        s.rate(.easy, now: now)
+        s.rate(.again, now: now)
+        XCTAssertEqual(s.remaining, 2)
+
+        s.undo()
+        XCTAssertEqual(s.current?.front, "f1")
+        s.undo()
+        XCTAssertEqual(s.current?.front, "f0")
+        XCTAssertEqual(s.remaining, 3)
+        XCTAssertFalse(s.canUndo)
+        XCTAssertTrue(deck.cards.allSatisfy { $0.phase == .new })
+    }
+
+    func testUndoAfterFinishReopensSessionAndRevertsStreak() throws {
+        let deck = try makeDeck(cards: 1)
+        let s = session(deck)
+        s.rate(.easy, now: now)
+        XCTAssertTrue(s.finished)
+        XCTAssertEqual(deck.currentStreak, 1)
+
+        s.undo()
+        XCTAssertFalse(s.finished)
+        XCTAssertFalse(s.dayCompleted)
+        XCTAssertEqual(s.streakAfter, 0)
+        XCTAssertEqual(deck.currentStreak, 0)
+        XCTAssertNil(deck.lastCompletedDay)
+
+        s.rate(.good, now: now)
+        s.rate(.good, now: now.addingTimeInterval(700))
+        XCTAssertTrue(s.finished)
+        XCTAssertEqual(deck.currentStreak, 1)
+    }
+
     func testDirectionIsSavedOnDeck() throws {
         let deck = try makeDeck(cards: 1)
         XCTAssertEqual(deck.direction, .forward)

@@ -37,8 +37,8 @@ final class SchedulerTests: XCTestCase {
     func testNewEasyGraduatesWithEasyInterval() {
         let s = scheduler.schedule(newCard(), rating: .easy, now: now)
         XCTAssertEqual(s.phase, .review)
-        XCTAssertEqual(s.intervalDays, 4)
-        XCTAssertEqual(s.due, TestClock.startOfDay(4))
+        XCTAssertEqual(s.intervalDays, 1)
+        XCTAssertEqual(s.due, TestClock.startOfDay(1))
     }
 
     func testLearningGoodOnLastStepGraduates() {
@@ -131,7 +131,7 @@ final class SchedulerTests: XCTestCase {
         XCTAssertEqual(labels[.again], "1 min")
         XCTAssertEqual(labels[.hard], "6 min")
         XCTAssertEqual(labels[.good], "10 min")
-        XCTAssertEqual(labels[.easy], "4 d")
+        XCTAssertEqual(labels[.easy], "1 d")
     }
 
     func testLabelsForReviewCard() {

@@ -7,10 +7,12 @@ struct StudyView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @State private var session: StudySession
+    /// Kierunek przejścia fiszek: przy cofaniu wjeżdżają z lewej.
+    @State private var goingBack = false
 
-    init(deck: Deck, extra: Bool) {
+    init(deck: Deck, extra: Bool, moreNew: Bool = false) {
         self.deck = deck
-        _session = State(initialValue: StudySession(deck: deck, extra: extra))
+        _session = State(initialValue: StudySession(deck: deck, extra: extra, moreNew: moreNew))
     }
 
     var body: some View {
@@ -25,15 +27,16 @@ struct StudyView: View {
                     streakAfter: session.streakAfter,
                     dayCompleted: session.dayCompleted,
                     colorIndex: deck.colorIndex,
-                    onDone: close
+                    onDone: close,
+                    onUndo: session.canUndo ? undo : nil
                 )
-                .transition(.scale(scale: 0.9).combined(with: .opacity))
+                .transition(.opacity.combined(with: .offset(y: 8)))
             } else if let card = session.current {
                 studyContent(card)
                     .transition(.opacity)
             }
         }
-        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: session.finished)
+        .animation(.app(0.4), value: session.finished)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.8), trigger: session.reviewed)
         .sensoryFeedback(.selection, trigger: session.showAnswer)
     }
@@ -41,29 +44,30 @@ struct StudyView: View {
     // MARK: - Nauka
 
     private func studyContent(_ card: Card) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             topBar(card)
 
             Spacer(minLength: 0)
 
             FlipCard(
-                front: card.front,
-                back: card.back,
+                front: session.question,
+                back: session.answer,
                 revealed: session.showAnswer,
-                colorIndex: deck.colorIndex
+                colorIndex: session.colorIndex
             )
             .id(card.persistentModelID)
             .transition(.asymmetric(
-                insertion: .move(edge: .trailing).combined(with: .opacity),
-                removal: .move(edge: .leading).combined(with: .opacity)
+                insertion: .offset(x: goingBack ? -32 : 32).combined(with: .opacity),
+                removal: .offset(x: goingBack ? 32 : -32).combined(with: .opacity)
             ))
             .onTapGesture { reveal() }
             .accessibilityIdentifier("flashcard")
+            .rotationEffect(.degrees(-1))
 
             Spacer(minLength: 0)
 
             controls
-                .frame(height: 78)
+                .frame(height: 72)
         }
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
@@ -72,70 +76,75 @@ struct StudyView: View {
     private func topBar(_ card: Card) -> some View {
         VStack(spacing: 12) {
             HStack {
-                Button(action: close) {
-                    Image(systemName: "xmark")
-                        .font(.headline.weight(.bold))
-                        .frame(width: 40, height: 40)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Zakończ")
-                .accessibilityIdentifier("closeStudyButton")
+                CircleButton(systemImage: "xmark", action: close)
+                    .accessibilityLabel("Zakończ")
+                    .accessibilityIdentifier("closeStudyButton")
 
                 Spacer()
 
                 VStack(spacing: 2) {
                     Text("\(deck.emoji) \(deck.name)")
-                        .font(.subheadline.weight(.bold))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
                         .lineLimit(1)
-                    Text(session.isExtra ? "Ćwiczenie dodatkowe" : card.phase.title)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                    Text(session.isExtra ? "Ćwiczenie dodatkowe" : session.isMoreNew ? "Więcej nowych słów" : card.phase.title)
+                        .font(.caption)
+                        .foregroundStyle(Theme.textSecondary)
                 }
 
                 Spacer()
 
+                // Cofa ostatnią ocenę — fiszka wraca z odpowiedzią do ponownej oceny.
+                CircleButton(systemImage: "arrow.uturn.backward", action: undo)
+                    .disabled(!session.canUndo)
+                    .opacity(session.canUndo ? 1 : 0.35)
+                    .animation(.app(), value: session.canUndo)
+                    .accessibilityLabel("Cofnij ostatnią ocenę")
+                    .accessibilityIdentifier("undoButton")
+            }
+
+            HStack(spacing: 12) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.hairline)
+                        Capsule()
+                            .fill(Theme.accent)
+                            .frame(width: max(4, proxy.size.width * session.progress))
+                    }
+                }
+                .frame(height: 4)
+                .animation(.app(0.4), value: session.progress)
+
                 Text("\(session.remaining)")
-                    .font(.headline.weight(.heavy))
-                    .monospacedDigit()
+                    .font(.footnote.weight(.medium).monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
                     .contentTransition(.numericText(value: Double(session.remaining)))
-                    .frame(minWidth: 40, minHeight: 40)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .frame(minWidth: 24, alignment: .trailing)
                     .accessibilityLabel("Pozostało: \(session.remaining)")
                     .accessibilityIdentifier("remainingCounter")
             }
-
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.08))
-                    Capsule()
-                        .fill(Theme.gradient(deck.colorIndex))
-                        .frame(width: max(8, proxy.size.width * session.progress))
-                }
-            }
-            .frame(height: 8)
-            .animation(.spring(response: 0.5, dampingFraction: 0.8), value: session.progress)
         }
         .padding(.top, 8)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
     private var controls: some View {
         if session.showAnswer {
             let labels = session.intervalLabels()
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ForEach(Rating.allCases) { rating in
                     RatingButton(rating: rating, interval: labels[rating] ?? "") {
                         rate(rating)
                     }
                 }
             }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.opacity.combined(with: .offset(y: 8)))
         } else {
             Button(action: reveal) {
-                Label("Pokaż odpowiedź", systemImage: "eye.fill")
+                Text("Pokaż odpowiedź")
             }
-            .buttonStyle(PrimaryButtonStyle(colorIndex: deck.colorIndex))
+            .buttonStyle(PrimaryButtonStyle())
             .accessibilityIdentifier("revealButton")
             .transition(.opacity)
         }
@@ -143,16 +152,34 @@ struct StudyView: View {
 
     private func reveal() {
         guard !session.showAnswer else { return }
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+        withAnimation(.app(0.3)) {
             session.reveal()
         }
     }
 
     private func rate(_ rating: Rating) {
-        withAnimation(.spring(response: 0.45, dampingFraction: 0.86)) {
-            session.rate(rating)
+        move(back: false) { session.rate(rating) }
+    }
+
+    private func undo() {
+        guard session.canUndo else { return }
+        move(back: true) { session.undo() }
+    }
+
+    /// Zmienia fiszkę z przejściem w odpowiednią stronę. Gdy kierunek się zmienia,
+    /// najpierw ustawiamy go na bieżącej fiszce, a samą zmianę robimy w następnym kroku —
+    /// inaczej znikająca fiszka odjechałaby w starą stronę.
+    private func move(back: Bool, _ change: @escaping () -> Void) {
+        let apply = {
+            withAnimation(.app(0.35)) { change() }
+            try? context.save()
         }
-        try? context.save()
+        if goingBack == back {
+            apply()
+        } else {
+            goingBack = back
+            DispatchQueue.main.async(execute: apply)
+        }
     }
 
     private func close() {
@@ -174,9 +201,9 @@ struct FlipCard: View {
 
     var body: some View {
         ZStack {
-            CardFace(label: "PYTANIE", text: front, secondary: nil, colorIndex: colorIndex, hint: "Dotknij, aby odwrócić")
+            CardFace(label: "Pytanie", text: front, secondary: nil, colorIndex: colorIndex, hint: "Dotknij, aby odwrócić")
                 .rotation3DEffect(.degrees(frontAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
-            CardFace(label: "ODPOWIEDŹ", text: back, secondary: front, colorIndex: colorIndex, hint: nil)
+            CardFace(label: "Odpowiedź", text: back, secondary: front, colorIndex: colorIndex, hint: nil)
                 .rotation3DEffect(.degrees(backAngle), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
         }
         .onAppear { apply(revealed, animated: false) }
@@ -204,6 +231,7 @@ struct FlipCard: View {
     }
 }
 
+/// Jedna strona fiszki: kwadratowa karteczka w kolorze grupy, etykieta na pasku kleju, słowo pośrodku.
 private struct CardFace: View {
     let label: String
     let text: String
@@ -212,54 +240,47 @@ private struct CardFace: View {
     let hint: String?
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 0) {
             Text(label)
-                .font(.caption.weight(.heavy))
-                .tracking(2.5)
-                .foregroundStyle(Theme.gradient(colorIndex))
+                .font(.footnote)
+                .foregroundStyle(Theme.noteInkMuted)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
 
-            Spacer(minLength: 0)
+            Spacer(minLength: 12)
 
-            if let secondary {
-                Text(secondary)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(.secondary)
+            VStack(spacing: 12) {
+                if let secondary {
+                    Text(secondary)
+                        .font(.system(.title3, design: .serif))
+                        .foregroundStyle(Theme.noteInkSecondary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                }
+                Text(text)
+                    .font(.system(size: 40, weight: .regular, design: .serif))
+                    .foregroundStyle(Theme.noteInk)
                     .multilineTextAlignment(.center)
-                    .lineLimit(3)
-                Capsule()
-                    .fill(Theme.gradient(colorIndex))
-                    .frame(width: 44, height: 4)
+                    .minimumScaleFactor(0.35)
             }
 
-            Text(text)
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.35)
+            Spacer(minLength: 12)
 
-            Spacer(minLength: 0)
-
-            if let hint {
-                Label(hint, systemImage: "hand.tap.fill")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+            Group {
+                if let hint {
+                    Label(hint, systemImage: "hand.tap")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.noteInkMuted)
+                } else {
+                    Color.clear
+                }
             }
+            .frame(height: 24)
         }
-        .padding(28)
-        .frame(maxWidth: .infinity)
-        .frame(minHeight: 320, maxHeight: 460)
-        .background {
-            RoundedRectangle(cornerRadius: 34, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 34, style: .continuous)
-                        .fill(Theme.gradient(colorIndex).opacity(0.08))
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 34, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
-                }
-        }
-        .shadow(color: Theme.colors(colorIndex)[0].opacity(0.25), radius: 28, y: 14)
+        .padding(.horizontal, 24)
+        .padding(.bottom, 20)
+        .frame(maxWidth: 420)
+        .aspectRatio(1, contentMode: .fit)
+        .background(StickyNote(colorIndex: colorIndex, glueHeight: 40))
     }
 }
 
@@ -270,26 +291,49 @@ private struct RatingButton: View {
     let interval: String
     let action: () -> Void
 
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Text(interval)
-                    .font(.caption.weight(.bold))
-                    .opacity(0.9)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(rating.title)
-                    .font(.subheadline.weight(.heavy))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(.white)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(rating.color.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: rating.color.opacity(0.35), radius: 10, y: 5)
+            .background(
+                rating.color.opacity(scheme == .dark ? 0.22 : 0.16),
+                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+            )
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("\(rating.title), następnie za \(interval)")
         .accessibilityIdentifier("rate-\(rating.key)")
+    }
+}
+
+// MARK: - Okrągły przycisk paska
+
+private struct CircleButton: View {
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(Theme.surface, in: Circle())
+                .overlay { Circle().strokeBorder(Theme.hairline) }
+        }
+        .buttonStyle(PressableStyle())
     }
 }

@@ -17,7 +17,6 @@ struct FiszkiApp: App {
     var body: some Scene {
         WindowGroup {
             DeckListView()
-                .fontDesign(.rounded)
                 .tint(Theme.accent)
                 .preferredColorScheme(LaunchOptions.forcedColorScheme)
         }

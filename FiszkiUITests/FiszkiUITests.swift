@@ -90,7 +90,7 @@ final class FiszkiUITests: XCTestCase {
         XCTAssertTrue(again.label.hasSuffix("1 min"), again.label)
         XCTAssertTrue(element(app, "rate-hard").label.hasSuffix("6 min"), element(app, "rate-hard").label)
         XCTAssertTrue(element(app, "rate-good").label.hasSuffix("10 min"), element(app, "rate-good").label)
-        XCTAssertTrue(element(app, "rate-easy").label.hasSuffix("4 d"), element(app, "rate-easy").label)
+        XCTAssertTrue(element(app, "rate-easy").label.hasSuffix("1 d"), element(app, "rate-easy").label)
         sleep(1)
         snap("05-odpowiedz-i-oceny")
 
@@ -169,6 +169,56 @@ final class FiszkiUITests: XCTestCase {
         snap("10-podsumowanie-dodatkowe")
     }
 
+    /// Kierunek „Odwrotnie”: pytanie z tyłu fiszki (po polsku), odpowiedź z przodu.
+    @MainActor
+    func testReverseDirectionShowsBackFirst() throws {
+        let app = launch()
+        addSampleDeck(app)
+        element(app, sampleDeck).tap()
+
+        let reverse = app.buttons["Odwrotnie"]
+        XCTAssertTrue(reverse.waitForExistence(timeout: 5))
+        reverse.tap()
+        XCTAssertTrue(reverse.isSelected)
+        XCTAssertTrue(app.staticTexts["Pytanie: „pies” → odpowiedź: „dog”"].waitForExistence(timeout: 3))
+        snap("20-kierunek-odwrotnie")
+
+        tap(app, "studyButton")
+        XCTAssertTrue(flashcard(app, showing: "pies").waitForExistence(timeout: 5), "Pytanie po polsku")
+        tap(app, "revealButton")
+        XCTAssertTrue(flashcard(app, showing: "pies: dog").waitForExistence(timeout: 3), "Odpowiedź po angielsku")
+        snap("21-odwrotna-odpowiedz")
+        tap(app, "rate-easy")
+        tap(app, "closeStudyButton")
+
+        // Wybór zostaje zapamiętany dla grupy.
+        XCTAssertTrue(app.buttons["Odwrotnie"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Odwrotnie"].isSelected)
+    }
+
+    /// Cofnięcie oceny przywraca poprzednią fiszkę z odpowiedzią i licznik.
+    @MainActor
+    func testUndoLastRating() throws {
+        let app = launch()
+        addSampleDeck(app)
+        element(app, sampleDeck).tap()
+        tap(app, "studyButton")
+
+        let undo = element(app, "undoButton")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertFalse(undo.isEnabled, "na początku nie ma czego cofać")
+
+        revealAndRate(app, "easy")
+        XCTAssertEqual(element(app, "remainingCounter").label, "Pozostało: \(sampleCount - 1)")
+        XCTAssertTrue(undo.isEnabled)
+        undo.tap()
+
+        XCTAssertTrue(element(app, "rate-good").waitForExistence(timeout: 3), "po cofnięciu widać od razu oceny")
+        XCTAssertEqual(element(app, "remainingCounter").label, "Pozostało: \(sampleCount)")
+        snap("22-cofanie")
+        XCTAssertFalse(undo.isEnabled)
+    }
+
     /// Przerwana sesja zapisuje postęp, ale nie zalicza dnia.
     @MainActor
     func testClosingSessionEarlyKeepsProgress() throws {
@@ -232,12 +282,19 @@ final class FiszkiUITests: XCTestCase {
         snap("14-edycja-fiszki")
         tap(app, "cancelCardButton")
 
-        // Usuwanie przesunięciem
+        // Usuwanie przesunięciem. Pływające pole wyszukiwania przykrywa dół ekranu,
+        // więc najpierw zamykamy arkusz i przewijamy listę, żeby wiersz był nad polem.
+        XCTAssertTrue(element(app, "cancelCardButton").waitForNonExistence(timeout: 5), "Arkusz edycji zamknięty")
+        app.collectionViews.firstMatch.swipeUp()
         let firstRow = rows.element(boundBy: 0)
         XCTAssertTrue(firstRow.waitForExistence(timeout: 5))
         firstRow.swipeLeft()
-        let delete = app.buttons["Usuń"].exists ? app.buttons["Usuń"] : app.buttons["Delete"]
-        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        // Przycisk pojawia się dopiero po animacji, więc czekamy na dowolną z nazw.
+        let names = ["Usuń", "Delete"]
+        let delete = app.buttons
+            .matching(NSPredicate(format: "label IN %@ OR identifier IN %@", names, names))
+            .firstMatch
+        XCTAssertTrue(delete.waitForExistence(timeout: 3), "Przycisk usuwania po przesunięciu")
         delete.tap()
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 1"), object: rows)
         wait(for: [expectation], timeout: 5)

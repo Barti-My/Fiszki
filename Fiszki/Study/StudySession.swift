@@ -24,6 +24,10 @@ final class StudySession {
     private(set) var streakAfter: Int
     /// Czy po tej sesji dzień jest zaliczony do streaku.
     private(set) var dayCompleted = false
+    /// Kolor karteczki bieżącej fiszki (indeks w `Theme.deckPalette`).
+    private(set) var colorIndex = 0
+    /// Ostatnio pokazana fiszka — żeby dwie kolejne różne fiszki nie miały tego samego koloru.
+    private var shownCard: Card?
 
     private var queue: [Card] = []
     private var learning: [Card] = []
@@ -136,6 +140,8 @@ final class StudySession {
         deck.streakState = s.deckStreak
 
         current = s.card
+        shownCard = s.card
+        colorIndex = s.colorIndex
         reversed = s.reversed
         showAnswer = true
         queue = s.queue
@@ -159,6 +165,7 @@ final class StudySession {
             newStudiedCount: deck.newStudiedCount,
             deckStreak: deck.streakState,
             reversed: reversed,
+            colorIndex: colorIndex,
             queue: queue,
             learning: learning,
             reviewed: reviewed,
@@ -201,7 +208,32 @@ final class StudySession {
             current = nil
             finish(now: now)
         }
-        if current != nil { reversed = pickReversed() }
+        if let card = current {
+            reversed = pickReversed()
+            pickColor(for: card)
+        }
+    }
+
+    /// Każda fiszka ma swój stały kolor; gdy wypada taki sam jak poprzedniej (innej) fiszki,
+    /// bierze następny z palety.
+    private func pickColor(for card: Card) {
+        let count = Theme.deckPaletteCount
+        var index = Self.noteColor(for: card, paletteCount: count)
+        if let previous = shownCard, previous !== card, index == colorIndex {
+            index = (index + 1) % count
+        }
+        colorIndex = index
+        shownCard = card
+    }
+
+    /// Stały kolor fiszki z jej treści (FNV-1a — w przeciwieństwie do `hashValue` nie zmienia się między uruchomieniami).
+    static func noteColor(for card: Card, paletteCount: Int = Theme.deckPaletteCount) -> Int {
+        var hash: UInt64 = 0xcbf29ce484222325
+        for byte in (card.front + "\u{1F}" + card.back).utf8 {
+            hash ^= UInt64(byte)
+            hash = hash &* 0x100000001b3
+        }
+        return Int(hash % UInt64(max(paletteCount, 1)))
     }
 
     private func finish(now: Date) {
@@ -225,6 +257,7 @@ private extension StudySession {
         let newStudiedCount: Int
         let deckStreak: StreakState
         let reversed: Bool
+        let colorIndex: Int
         let queue: [Card]
         let learning: [Card]
         let reviewed: Int

@@ -53,7 +53,7 @@ struct StudyView: View {
                 front: session.question,
                 back: session.answer,
                 revealed: session.showAnswer,
-                colorIndex: deck.colorIndex
+                colorIndex: session.colorIndex
             )
             .id(card.persistentModelID)
             .transition(.asymmetric(

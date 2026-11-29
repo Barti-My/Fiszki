@@ -297,6 +297,48 @@ final class StudySessionTests: XCTestCase {
         XCTAssertEqual(deck.currentStreak, 1)
     }
 
+    // MARK: - Kolory fiszek
+
+    func testCardColorIsStable() throws {
+        let deck = try makeDeck(cards: 3)
+        let first = session(deck)
+        let card = try XCTUnwrap(first.current)
+        let color = first.colorIndex
+        XCTAssertEqual(color, StudySession.noteColor(for: card))
+
+        let second = session(deck)
+        XCTAssertTrue(second.current === card)
+        XCTAssertEqual(second.colorIndex, color, "ta sama fiszka ma zawsze ten sam kolor")
+    }
+
+    func testConsecutiveCardsHaveDifferentColors() throws {
+        let deck = try makeDeck(cards: 20)
+        let s = session(deck)
+        var colors = [s.colorIndex]
+        while !s.finished {
+            s.rate(.easy, now: now)
+            if !s.finished { colors.append(s.colorIndex) }
+        }
+        XCTAssertEqual(colors.count, 20)
+        for (a, b) in zip(colors, colors.dropFirst()) {
+            XCTAssertNotEqual(a, b, "dwie kolejne fiszki nie mają tego samego koloru: \(colors)")
+        }
+        XCTAssertTrue(colors.allSatisfy { (0..<Theme.deckPaletteCount).contains($0) })
+        XCTAssertGreaterThan(Set(colors).count, 2, "kolory się zmieniają")
+    }
+
+    func testUndoRestoresColor() throws {
+        let deck = try makeDeck(cards: 3)
+        let s = session(deck)
+        let color = s.colorIndex
+        s.rate(.easy, now: now)
+        s.rate(.easy, now: now)
+        s.undo()
+        s.undo()
+        XCTAssertEqual(s.current?.front, "f0")
+        XCTAssertEqual(s.colorIndex, color)
+    }
+
     func testDirectionIsSavedOnDeck() throws {
         let deck = try makeDeck(cards: 1)
         XCTAssertEqual(deck.direction, .forward)

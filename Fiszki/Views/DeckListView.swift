@@ -7,6 +7,7 @@ struct DeckListView: View {
     @Query(sort: \Deck.createdAt) private var decks: [Deck]
 
     @State private var showingNewDeck = false
+    @State private var showingSettings = false
     @State private var showingImporter = false
     @State private var alert: AppAlert?
     @State private var deckToDelete: Deck?
@@ -20,6 +21,20 @@ struct DeckListView: View {
                 }
             }
             .navigationTitle("Fiszki")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showingSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("Ustawienia")
+                    .accessibilityIdentifier("settingsButton")
+                }
+            }
+            .sheet(isPresented: $showingSettings) {
+                SettingsView()
+            }
             .navigationDestination(for: Deck.self) { deck in
                 DeckDetailView(deck: deck)
             }

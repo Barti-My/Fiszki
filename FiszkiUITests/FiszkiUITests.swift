@@ -325,4 +325,23 @@ final class FiszkiUITests: XCTestCase {
         sleep(1)
         snap("19-ciemny-odpowiedz")
     }
+
+    /// Ustawienia: przypomnienie o streaku i przykładowy plik JSON do skopiowania.
+    @MainActor
+    func testSettingsShowSampleJSON() throws {
+        let app = launch()
+        tap(app, "settingsButton")
+        XCTAssertTrue(element(app, "reminderToggle").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, "sampleJSON").exists)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "\"cards\"")).firstMatch.exists)
+        snap("20-ustawienia")
+
+        tap(app, "copySampleButton")
+        let copied = app.buttons.matching(NSPredicate(format: "identifier == 'copySampleButton' AND label CONTAINS 'Skopiowano'")).firstMatch
+        XCTAssertTrue(copied.waitForExistence(timeout: 2))
+        XCTAssertTrue(element(app, "downloadSampleButton").exists)
+
+        tap(app, "settingsDoneButton")
+        XCTAssertTrue(element(app, "sampleDeckButton").waitForExistence(timeout: 5))
+    }
 }

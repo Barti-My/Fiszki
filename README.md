@@ -4,6 +4,7 @@ Nowoczesna aplikacja do nauki fiszek na iOS — w stylu Anki, ale z ładniejszym
 
 - **Powtórki rozłożone w czasie (SM-2, jak w Anki).** Po odkryciu fiszki oceniasz, jak dobrze ją znałeś: **Znowu / Trudne / Dobrze / Łatwe**. Pod każdym przyciskiem widać, za ile fiszka wróci (np. `1 min`, `6 min`, `10 min`, `4 d`). Źle kliknięta ocena? Przycisk **↶ Cofnij** w górnym pasku cofa kolejne oceny z bieżącej sesji (także z ekranu podsumowania). Fiszki w nauce to karteczki w różnych kolorach: każda ma swój stały kolor, a dwie kolejne nigdy nie są w tym samym.
 - **Osobny streak 🔥 dla każdej grupy.** Dzień się liczy, gdy przerobisz wszystkie zaległe fiszki grupy. Pominięty dzień zeruje streak (rekord zostaje).
+- **Przypomnienie o streaku 🔔** o wybranej godzinie, gdy któraś grupa nie ma jeszcze zaliczonego dnia (włączane w **Ustawieniach** — ikona ⚙︎ na liście grup).
 - **Import z pliku JSON** oraz ręczne dodawanie i edycja grup i fiszek w aplikacji. Do istniejącej grupy można **dopisać kolejne słowa z pliku JSON**. Eksport grupy do JSON.
 - **Kierunek nauki dla każdej grupy:** *Normalnie* (np. angielski → polski), *Odwrotnie* (polski → angielski) albo *Losowo* (kierunek losowany przy każdej fiszce).
 - **Kolejność:** *Po kolei* (jak w pliku) albo *Wymieszane* (nowe słowa losowane z całej grupy, przemieszane z powtórkami).
@@ -53,7 +54,7 @@ albo kilka grup naraz — tablica takich obiektów: `[ { "name": ... }, { "name"
 
 Puste fiszki i duplikaty są pomijane. Jeśli grupa o tej samej nazwie już istnieje, import **dopisze tylko nowe fiszki** — postęp nauki zostaje.
 
-Przykład: [`Samples/angielski.json`](Samples/angielski.json). Na iPhonie zapisz plik w aplikacji **Pliki** (np. iCloud Drive), a potem w Fiszkach dotknij **Importuj JSON** w pustym polu obok grup (albo **Importuj z pliku JSON** na pustym ekranie startowym).
+Przykład: [`Samples/angielski.json`](Samples/angielski.json). Przykładowy plik jest też w aplikacji: **⚙︎ Ustawienia → Przykładowy plik JSON** — można go skopiować, pobrać do aplikacji Pliki albo udostępnić. Na iPhonie zapisz plik w aplikacji **Pliki** (np. iCloud Drive), a potem w Fiszkach dotknij **Importuj JSON** w pustym polu obok grup (albo **Importuj z pliku JSON** na pustym ekranie startowym).
 
 ### Dopisywanie słów do istniejącej grupy
 
@@ -91,6 +92,7 @@ Wybór jest zapamiętany osobno dla każdej grupy. Postęp powtórek jest wspól
 - Dzień jest zaliczony, gdy w grupie nie zostało nic do zrobienia: przerobione zaległe powtórki i dzienny limit nowych fiszek.
 - Jeśli danego dnia nic nie zalega, przycisk **Ćwicz dodatkowo** (10 fiszek z najbliższym terminem) też zalicza dzień.
 - Płomień na kafelku jest kolorowy, gdy dzisiejszy dzień jest zaliczony, i szary, gdy jeszcze nie.
+- **Przypomnienie:** w **⚙︎ Ustawieniach** włączasz codzienne powiadomienie i wybierasz godzinę (domyślnie 19:00). Przychodzi tylko wtedy, gdy któraś grupa nie ma jeszcze zaliczonego dnia, i podaje najdłuższy zagrożony streak oraz liczbę zaległych fiszek. Przypomnienia są planowane na 14 dni naprzód i odświeżane przy każdym otwarciu i zamknięciu aplikacji.
 
 ## Struktura
 

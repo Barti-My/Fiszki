@@ -270,10 +270,15 @@ final class FiszkiUITests: XCTestCase {
         back.typeText("pies")
         tap(app, "saveCardButton")
 
+        // Fiszki są na dole listy, pod nagłówkiem grupy. Na małym ekranie drugi wiersz
+        // jest poza ekranem, a lista nie tworzy niewidocznych wierszy — więc najpierw
+        // przewijamy, a potem czekamy na oba wiersze.
+        let study = element(app, "studyButton")
+        XCTAssertTrue(study.waitForExistence(timeout: 5))
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '2'"), object: study)], timeout: 5)
+        app.collectionViews.firstMatch.swipeUp()
         let rows = app.descendants(matching: .any).matching(identifier: "cardRow")
-        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(rows.count, 2)
-        XCTAssertTrue(element(app, "studyButton").label.contains("2"))
+        wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "count == 2"), object: rows)], timeout: 5)
         snap("13-grupa-z-fiszkami")
 
         // Edycja: arkusz z postępem fiszki

@@ -273,6 +273,7 @@ final class FiszkiUITests: XCTestCase {
         // Fiszki są na dole listy, pod nagłówkiem grupy. Na małym ekranie drugi wiersz
         // jest poza ekranem, a lista nie tworzy niewidocznych wierszy — więc najpierw
         // przewijamy, a potem czekamy na oba wiersze.
+        XCTAssertTrue(element(app, "saveCardButton").waitForNonExistence(timeout: 5), "Arkusz nowej fiszki zamknięty")
         let study = element(app, "studyButton")
         XCTAssertTrue(study.waitForExistence(timeout: 5))
         wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS '2'"), object: study)], timeout: 5)

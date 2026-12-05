@@ -14,14 +14,23 @@ struct FiszkiApp: App {
         }
     }()
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             DeckListView()
-                .fontDesign(.rounded)
                 .tint(Theme.accent)
                 .preferredColorScheme(LaunchOptions.forcedColorScheme)
         }
         .modelContainer(container)
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Po nauce (wyjście z aplikacji) i po powrocie przypomnienia odpowiadają aktualnemu stanowi grup.
+            guard phase != .inactive else { return }
+            let context = container.mainContext
+            Task { @MainActor in
+                await StreakReminderScheduler.reschedule(context: context)
+            }
+        }
     }
 }
 

@@ -11,6 +11,7 @@ struct DeckEditorView: View {
     @State private var emoji: String
     @State private var colorIndex: Int
     @State private var newPerDay: Int
+    @State private var newUnlimited: Bool
 
     init(deck: Deck?) {
         self.deck = deck
@@ -18,6 +19,7 @@ struct DeckEditorView: View {
         _emoji = State(initialValue: deck?.emoji ?? "📚")
         _colorIndex = State(initialValue: deck?.colorIndex ?? Int.random(in: 0..<Theme.deckPaletteCount))
         _newPerDay = State(initialValue: deck?.newPerDay ?? 20)
+        _newUnlimited = State(initialValue: deck?.newUnlimited ?? false)
     }
 
     private var trimmedName: String {
@@ -47,13 +49,20 @@ struct DeckEditorView: View {
                             } label: {
                                 Text(option)
                                     .font(.title2)
-                                    .frame(width: 38, height: 38)
+                                    .frame(maxWidth: .infinity, minHeight: 36)
                                     .background(
-                                        emoji == option ? Theme.accent.opacity(0.25) : Color.clear,
+                                        emoji == option ? Theme.raised : Color.clear,
                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     )
+                                    .overlay {
+                                        if emoji == option {
+                                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .strokeBorder(Theme.accent, lineWidth: 1.5)
+                                        }
+                                    }
                             }
                             .buttonStyle(.plain)
+                            .accessibilityAddTraits(emoji == option ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
@@ -64,33 +73,44 @@ struct DeckEditorView: View {
                 }
 
                 Section("Kolor") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 8), spacing: 10) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 8), spacing: 8) {
                         ForEach(0..<Theme.deckPaletteCount, id: \.self) { index in
                             Button {
-                                withAnimation(.spring(response: 0.3)) { colorIndex = index }
+                                withAnimation(.app(0.15)) { colorIndex = index }
                             } label: {
-                                Circle()
-                                    .fill(Theme.gradient(index))
-                                    .frame(width: 32, height: 32)
+                                // Mała karteczka w danym kolorze, wybrana ma obwódkę.
+                                RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                    .fill(Theme.deckColor(index))
+                                    .overlay {
+                                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                                            .strokeBorder(Color.primary.opacity(0.08))
+                                    }
+                                    .frame(width: 24, height: 24)
+                                    .padding(4)
                                     .overlay {
                                         if colorIndex == index {
-                                            Image(systemName: "checkmark")
-                                                .font(.caption.weight(.heavy))
-                                                .foregroundStyle(.white)
+                                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                                .strokeBorder(Theme.textPrimary, lineWidth: 2)
                                         }
                                     }
-                                    .scaleEffect(colorIndex == index ? 1.12 : 1)
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("Kolor \(index + 1)")
+                            .accessibilityAddTraits(colorIndex == index ? .isSelected : [])
                         }
                     }
                     .padding(.vertical, 4)
                 }
 
                 Section {
+                    Toggle("Bez limitu nowych", isOn: $newUnlimited)
+                        .accessibilityIdentifier("unlimitedNewToggle")
                     Stepper("Nowe fiszki dziennie: \(newPerDay)", value: $newPerDay, in: 0...200, step: 5)
+                        .disabled(newUnlimited)
                 } footer: {
-                    Text("Tyle nowych fiszek trafia codziennie do nauki. Powtórki nie mają limitu.")
+                    Text(newUnlimited
+                         ? "Wszystkie nowe fiszki są dostępne od razu. Powtórki nie mają limitu."
+                         : "Tyle nowych fiszek trafia codziennie do nauki. Powtórki nie mają limitu.")
                 }
             }
             .scrollContentBackground(.hidden)
@@ -103,7 +123,7 @@ struct DeckEditorView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Zapisz", action: save)
-                        .fontWeight(.bold)
+                        .fontWeight(.semibold)
                         .accessibilityIdentifier("saveDeckButton")
                         .disabled(trimmedName.isEmpty)
                 }
@@ -112,19 +132,21 @@ struct DeckEditorView: View {
     }
 
     private var preview: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Text(emoji.isEmpty ? "📚" : emoji)
-                .font(.system(size: 30))
-                .frame(width: 54, height: 54)
-                .background(.white.opacity(0.2), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .font(.title2)
             Text(trimmedName.isEmpty ? "Nazwa grupy" : trimmedName)
-                .font(.title3.weight(.bold))
+                .font(.headline)
+                .foregroundStyle(trimmedName.isEmpty ? Theme.noteInkMuted : Theme.noteInk)
                 .lineLimit(1)
             Spacer()
         }
-        .foregroundStyle(.white)
-        .padding(16)
-        .background(Theme.gradient(colorIndex), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.top, 24)
+        .padding(.bottom, 16)
+        .background(StickyNote(colorIndex: colorIndex, glueHeight: 20))
+        .rotationEffect(.degrees(-0.8))
+        .padding(.vertical, 8)
     }
 
     private func save() {
@@ -134,8 +156,10 @@ struct DeckEditorView: View {
             deck.emoji = finalEmoji
             deck.colorIndex = colorIndex
             deck.newPerDay = newPerDay
+            deck.newUnlimited = newUnlimited
         } else {
             let newDeck = Deck(name: trimmedName, emoji: finalEmoji, colorIndex: colorIndex, newPerDay: newPerDay)
+            newDeck.newUnlimited = newUnlimited
             context.insert(newDeck)
         }
         try? context.save()

@@ -5,6 +5,8 @@ enum StudyDefaults {
     static let learnAhead: TimeInterval = 20 * 60
     /// Ile fiszek bierze sesja „Ćwicz dodatkowo".
     static let extraSessionSize = 10
+    /// Ile nowych słów bierze sesja „Więcej nowych słów" (ponad dzienny limit).
+    static let moreNewSessionSize = 10
 }
 
 struct DeckCounts: Equatable {
@@ -47,6 +49,7 @@ extension Deck {
     // MARK: Limity i liczniki
 
     func newRemainingToday(now: Date = .now, calendar: Calendar = .current) -> Int {
+        if newUnlimited { return Int.max }
         if let day = newStudiedDay, calendar.isDate(day, inSameDayAs: now) {
             return max(0, newPerDay - newStudiedCount)
         }

@@ -33,7 +33,7 @@ struct CardEditorView: View {
             Form {
                 Section("Przód — pytanie") {
                     TextField("np. dog", text: $front, axis: .vertical)
-                        .font(.title3.weight(.semibold))
+                        .font(.system(.title3, design: .serif))
                         .lineLimit(1...6)
                         .focused($focus, equals: .front)
                         .accessibilityIdentifier("cardFrontField")
@@ -41,7 +41,7 @@ struct CardEditorView: View {
                 }
                 Section("Tył — odpowiedź") {
                     TextField("np. pies", text: $back, axis: .vertical)
-                        .font(.title3)
+                        .font(.system(.title3, design: .serif))
                         .lineLimit(1...6)
                         .focused($focus, equals: .back)
                         .accessibilityIdentifier("cardBackField")
@@ -55,7 +55,7 @@ struct CardEditorView: View {
                             back = ""
                             focus = .front
                         } label: {
-                            Label("Zapisz i dodaj kolejną", systemImage: "plus.circle.fill")
+                            Label("Zapisz i dodaj kolejną", systemImage: "plus.circle")
                         }
                         .disabled(!isValid)
                         .accessibilityIdentifier("saveAndNextButton")
@@ -93,7 +93,7 @@ struct CardEditorView: View {
                         if card == nil { saveNew() } else { saveExisting() }
                         dismiss()
                     }
-                    .fontWeight(.bold)
+                    .fontWeight(.semibold)
                     .disabled(!isValid)
                     .accessibilityIdentifier("saveCardButton")
                 }

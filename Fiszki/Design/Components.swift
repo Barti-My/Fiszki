@@ -1,65 +1,104 @@
 import SwiftUI
 
-/// Płomień ze streakiem. Zapalony, gdy dzień jest już zaliczony.
+/// Streak grupy: płomień i liczba dni. Płomień ma kolor, gdy dzień jest już zaliczony.
 struct StreakBadge: View {
     let count: Int
     let active: Bool
-    var onDark = true
+    /// Na karteczce tekst jest atramentem, nie kolorem interfejsu.
+    var onNote = false
 
     var body: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: 4) {
             Image(systemName: "flame.fill")
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(active ? AnyShapeStyle(Theme.flame) : AnyShapeStyle(inactiveColor))
+                .font(.footnote)
+                .foregroundStyle(active ? Theme.flame : (onNote ? Theme.noteInkMuted : Theme.textMuted))
             Text("\(count)")
-                .font(.subheadline.weight(.heavy))
+                .font(.subheadline.weight(.medium))
                 .monospacedDigit()
+                .foregroundStyle(onNote ? Theme.noteInk : Theme.textPrimary)
                 .contentTransition(.numericText(value: Double(count)))
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(onDark ? AnyShapeStyle(Color.black.opacity(0.22)) : AnyShapeStyle(Material.ultraThinMaterial), in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Streak: \(PL.days(count))" + (active ? ", dziś zaliczony" : ""))
     }
+}
 
-    private var inactiveColor: Color {
-        onDark ? .white.opacity(0.55) : .secondary
+/// Pasek kilku liczb w jednej karcie, rozdzielonych cienkimi liniami.
+struct StatStrip: View {
+    struct Item {
+        let title: String
+        let value: String
+    }
+
+    let items: [Item]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.value)
+                        .font(.title2.weight(.medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(item.title)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.textSecondary)
+                        .lineLimit(2, reservesSpace: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .overlay(alignment: .leading) {
+                    if index > 0 {
+                        Rectangle()
+                            .fill(Theme.hairline)
+                            .frame(width: 1)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 16)
+        .cardSurface()
     }
 }
 
-/// Mały kafelek ze statystyką.
-struct StatTile: View {
-    let title: String
-    let value: String
-    let icon: String
-    let tint: Color
+/// Karteczka samoprzylepna w kolorze grupy: pasek kleju u góry,
+/// dół lekko odstaje od tła, więc cień jest mocniejszy niż przy krawędzi z klejem.
+struct StickyNote: View {
+    let colorIndex: Int
+    var glueHeight: CGFloat = 24
+
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: icon)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(tint)
-                .frame(width: 30, height: 30)
-                .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            Text(value)
-                .font(.title2.weight(.heavy))
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-            Text(title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
-                .minimumScaleFactor(0.85)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(14)
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06))
-        }
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        shape
+            .fill(Theme.deckColor(colorIndex))
+            .overlay(alignment: .top) {
+                Rectangle()
+                    .fill(Color.black.opacity(0.045))
+                    .frame(height: glueHeight)
+            }
+            .overlay(alignment: .bottom) {
+                LinearGradient(colors: [.clear, .black.opacity(0.05)], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 48)
+            }
+            .clipShape(shape)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.08), radius: 1, y: 1)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.45 : 0.12), radius: 10, y: 6)
+    }
+}
+
+extension View {
+    /// Karta na powierzchni aplikacji z cienką linią brzegu.
+    func cardSurface(radius: CGFloat = Theme.cardRadius) -> some View {
+        background(Theme.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(Theme.hairline)
+            }
     }
 }
 
